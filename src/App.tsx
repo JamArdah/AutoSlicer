@@ -1,7 +1,7 @@
-import { useState, type ReactElement } from "react";
+import { useState } from "react";
 import { BottomBar } from "./components/BottomBar";
 import { Sidebar } from "./components/Sidebar";
-import { TopBar } from "./components/TopBar";
+import { TopChrome } from "./components/TopChrome";
 import { pageMeta, projectStatus, sidebarItems } from "./data/mock";
 import { defaultPageId, isPageId } from "./lib/navigation";
 import {
@@ -18,7 +18,7 @@ import {
 } from "./pages";
 import type { PageId } from "./types";
 
-const pageComponents: Record<PageId, ReactElement> = {
+const pageComponents: Record<PageId, JSX.Element> = {
   dashboard: <DashboardPage />,
   "connect-orca": <ConnectOrcaPage />,
   "new-project": <NewProjectPage />,
@@ -37,9 +37,6 @@ export default function App() {
     return isPageId(hash) ? hash : defaultPageId;
   });
 
-  const currentPage = pageMeta[activePage];
-  const currentSidebarItem = sidebarItems.find((item) => item.id === activePage) ?? sidebarItems[0];
-
   function handleSelect(pageId: PageId) {
     setActivePage(pageId);
     window.location.hash = pageId;
@@ -50,13 +47,16 @@ export default function App() {
       <Sidebar items={sidebarItems} activeId={activePage} onSelect={handleSelect} />
 
       <main className="workspace">
-        <TopBar page={currentPage} status={projectStatus} />
+        <TopChrome project={projectStatus} />
 
-        <section className="workspace__content" aria-label={currentSidebarItem.label}>
-          {pageComponents[activePage]}
-        </section>
+        <div className="workspace__content">
+          <div className="workspace__surface">{pageComponents[activePage]}</div>
+        </div>
 
-        <BottomBar message="Mock-first shell active. Later phases will wire Orca, AI, billing, viewer, and registry systems here." />
+        <BottomBar
+          leftMessage="Phase 1 shell is ready."
+          rightMessage="No Orca interop, AI calls, billing, viewer, or registry logic yet."
+        />
       </main>
     </div>
   );

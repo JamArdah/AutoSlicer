@@ -5,5 +5,5 @@ type PageFrameProps = {
 };
 
 export function PageFrame({ children }: PageFrameProps) {
-  return <section className="page-frame">{children}</section>;
+  return <div className="page-frame">{children}</div>;
 }

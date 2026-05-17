@@ -1,110 +1,129 @@
-import type { MockProjectStatus, PageMeta, PageId, SidebarItem } from "../types";
+import type { PageId, PageMeta, ProjectStatus, QuickStat, SidebarItem } from "../types";
 
 export const sidebarItems: SidebarItem[] = [
-  { id: "dashboard", label: "Dashboard", description: "Overview and quick actions" },
-  { id: "connect-orca", label: "Connect Orca", description: "Local Orca setup connection" },
-  { id: "new-project", label: "New Project", description: "Model upload and workflow entry" },
-  { id: "optimization-modes", label: "Optimization Modes", description: "Persistent tuning preferences" },
-  { id: "manual-overrides", label: "Manual Overrides", description: "Locked exact values" },
-  { id: "ai-settings", label: "AI Settings", description: "Provider and model placeholders" },
-  { id: "history", label: "History", description: "Generated project records" },
-  { id: "learned-preferences", label: "Learned Preferences", description: "Local learned behavior" },
-  { id: "privacy", label: "Privacy & AI Data Use", description: "Consent and model analysis modes" },
-  { id: "settings", label: "Settings", description: "App preferences and diagnostics" }
+  { id: "dashboard", label: "Dashboard", description: "Overview and quick actions", badge: "Home" },
+  { id: "connect-orca", label: "Connect Orca", description: "Local Orca discovery", badge: "Setup" },
+  { id: "new-project", label: "New Project", description: "Model workflow entry", badge: "Flow" },
+  { id: "optimization-modes", label: "Optimization Modes", description: "Persistent preferences", badge: "Tune" },
+  { id: "manual-overrides", label: "Manual Overrides", description: "Exact-value locks", badge: "Lock" },
+  { id: "ai-settings", label: "AI Settings", description: "Mock provider and future routing", badge: "AI" },
+  { id: "history", label: "History", description: "Project records", badge: "Log" },
+  { id: "learned-preferences", label: "Learned Preferences", description: "Local lessons", badge: "Learn" },
+  { id: "privacy", label: "Privacy & AI Data Use", description: "Consent and sharing", badge: "Policy" },
+  { id: "settings", label: "Settings", description: "App configuration", badge: "System" }
 ];
 
 export const pageMeta: Record<PageId, PageMeta> = {
   dashboard: {
     id: "dashboard",
     label: "Dashboard",
-    eyebrow: "Home",
+    subtitle: "Workspace overview",
     title: "AutoSlicer Dashboard",
-    description: "A mock-first desktop shell for preparing Orca-ready projects."
+    description: "A desktop companion shell for preparing Orca-ready projects. Mock data only in Phase 1."
   },
   "connect-orca": {
     id: "connect-orca",
     label: "Connect Orca",
-    eyebrow: "Setup",
+    subtitle: "Local setup",
     title: "Connect to OrcaSlicer",
-    description: "Placeholder page for local Orca path, config, and profile discovery."
+    description: "Placeholder surfaces for local app path, config folder, and profile discovery."
   },
   "new-project": {
     id: "new-project",
     label: "New Project",
-    eyebrow: "Workflow",
+    subtitle: "Workflow",
     title: "New Project",
-    description: "Start a model-preparation session and route into the future viewer flow."
+    description: "Start a project, inspect the model later, and route through the future print-prep flow."
   },
   "optimization-modes": {
     id: "optimization-modes",
     label: "Optimization Modes",
-    eyebrow: "Preferences",
+    subtitle: "Preferences",
     title: "Optimization Modes",
-    description: "Tune persistent optimization goals that later phases will use."
+    description: "Persistent optimization toggles will be loaded and refined in a later phase."
   },
   "manual-overrides": {
     id: "manual-overrides",
     label: "Manual Overrides",
-    eyebrow: "Preferences",
+    subtitle: "Exact values",
     title: "Manual Overrides",
-    description: "Define exact locked values that AI must respect."
+    description: "Future exact-value locks will be validated and applied around AI suggestions."
   },
   "ai-settings": {
     id: "ai-settings",
     label: "AI Settings",
-    eyebrow: "AI",
+    subtitle: "Providers",
     title: "AI Settings",
-    description: "Mock provider, future provider placeholders, and credit placeholders."
+    description: "MockProvider is the only active mode. Managed cloud and BYO-key remain placeholders."
   },
   history: {
     id: "history",
     label: "History",
-    eyebrow: "Records",
+    subtitle: "Records",
     title: "History",
-    description: "Saved project records, reports, and feedback markers will appear here."
+    description: "Generated projects, reports, and feedback records will appear here later."
   },
   "learned-preferences": {
     id: "learned-preferences",
     label: "Learned Preferences",
-    eyebrow: "Learning",
+    subtitle: "Local learning",
     title: "Learned Preferences",
-    description: "Local preference lessons are surfaced here for user review."
+    description: "User-specific lessons will be visible and editable once feedback is implemented."
   },
   privacy: {
     id: "privacy",
     label: "Privacy & AI Data Use",
-    eyebrow: "Privacy",
+    subtitle: "Consent",
     title: "Privacy & AI Data Use",
-    description: "Consent, model analysis mode, and sharing preferences."
+    description: "Consent and data-use controls are represented here as a polished placeholder."
   },
   settings: {
     id: "settings",
     label: "Settings",
-    eyebrow: "System",
+    subtitle: "System",
     title: "Settings",
-    description: "Application preferences and placeholder system diagnostics."
+    description: "General app preferences and placeholder diagnostics."
   }
 };
 
-export const projectStatus: MockProjectStatus = {
-  connection: "Orca connection: not configured",
-  aiMode: "AI mode: MockProvider",
-  privacyMode: "Privacy mode: Text Summary Only",
-  credits: "AutoSlicer Credits: placeholder balance",
-  activePreset: "Active preset: Balanced mock profile"
+export const projectStatus: ProjectStatus = {
+  projectName: "Untitled",
+  projectState: "No project loaded",
+  connectionState: "Orca not connected",
+  aiState: "AI mode: MockProvider",
+  privacyState: "Privacy: Text Summary Only",
+  creditState: "Credits: placeholder balance"
 };
+
+export const quickStats: QuickStat[] = [
+  { label: "Projects", value: "0", tone: "accent" },
+  { label: "Connection", value: "Offline", tone: "warning" },
+  { label: "AI Mode", value: "Mock", tone: "purple" },
+  { label: "Privacy", value: "Locked", tone: "neutral" }
+];
 
 export const dashboardCards = [
   {
-    title: "Mock workflow ready",
-    body: "This shell is intentionally placeholder-only for Phase 1."
+    title: "Phase 1 shell",
+    body: "This UI is intentionally mocked, but the layout is shaped like a desktop slicer companion."
   },
   {
-    title: "Future integration points",
-    body: "Orca interop, AI provider routing, credits, and registry logic remain isolated."
+    title: "Future pipeline",
+    body: "Orca interop, AI provider routing, billing, viewer, and registry systems stay isolated for later phases."
   },
   {
-    title: "Status model",
-    body: "Top and bottom bars mirror a slicer-style control surface without pretending to slice."
+    title: "Workflow readiness",
+    body: "The shell is set up to host upload, orientation, optimization, reports, history, and feedback."
   }
+];
+
+export const workflowChecklist = [
+  "Privacy setup",
+  "Connect Orca",
+  "Upload model",
+  "Inspect and orient later",
+  "Choose base setup",
+  "Describe print intent",
+  "Review recommendations",
+  "Generate Orca-ready 3MF later"
 ];

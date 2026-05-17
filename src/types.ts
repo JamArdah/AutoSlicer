@@ -14,20 +14,28 @@ export type SidebarItem = {
   id: PageId;
   label: string;
   description: string;
+  badge?: string;
 };
 
 export type PageMeta = {
   id: PageId;
   label: string;
-  eyebrow: string;
+  subtitle: string;
   title: string;
   description: string;
 };
 
-export type MockProjectStatus = {
-  connection: string;
-  aiMode: string;
-  privacyMode: string;
-  credits: string;
-  activePreset: string;
+export type ProjectStatus = {
+  projectName: string;
+  projectState: string;
+  connectionState: string;
+  aiState: string;
+  privacyState: string;
+  creditState: string;
+};
+
+export type QuickStat = {
+  label: string;
+  value: string;
+  tone: "neutral" | "accent" | "purple" | "warning" | "good";
 };

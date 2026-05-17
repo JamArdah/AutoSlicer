@@ -1,18 +1,23 @@
+import { Badge } from "./Badge";
+import { Icon } from "./Icon";
+
 type BottomBarProps = {
-  message: string;
+  leftMessage: string;
+  rightMessage: string;
 };
 
-export function BottomBar({ message }: BottomBarProps) {
+export function BottomBar({ leftMessage, rightMessage }: BottomBarProps) {
   return (
-    <footer className="bottombar">
-      <div className="bottombar__left">
-        <span className="bottombar__indicator" />
-        <span>{message}</span>
+    <footer className="bottom-bar">
+      <div className="bottom-bar__left">
+        <Icon name="warning" className="icon icon--small icon--warning" />
+        <span>{leftMessage}</span>
       </div>
-      <div className="bottombar__right">
-        <span>Mock data only</span>
-        <span>Orca interop pending</span>
-        <span>AI API calls disabled</span>
+      <div className="bottom-bar__right">
+        <Badge tone="neutral">Mock data only</Badge>
+        <Badge tone="neutral">Orca interop pending</Badge>
+        <Badge tone="neutral">AI API disabled</Badge>
+        <span className="bottom-bar__message">{rightMessage}</span>
       </div>
     </footer>
   );
