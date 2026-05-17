@@ -1,54 +1,40 @@
-import { Badge } from "../components/Badge";
-import { PlaceholderPage } from "../components/PlaceholderPage";
+import { settingsRows } from "../data/mock";
+import { ControlRow, MockCheckbox, MockInput, SettingsGroup } from "../components/controls";
 
 export function SettingsPage() {
   return (
-    <PlaceholderPage
-      title="Settings"
-      subtitle="System preferences"
-      description="General application settings will live here later. Phase 1 keeps the panel structure polished and believable."
-      status="Shell only"
-      icon="settings"
-    >
-      <div className="grid-2">
-        <section className="panel panel--stack">
-          <div className="panel__head">
-            <div>
-              <div className="panel__eyebrow">General</div>
-              <h3>Application options</h3>
-            </div>
-            <Badge tone="neutral">Local only</Badge>
-          </div>
-          <ul className="bullet-list">
-            <li>Startup behavior</li>
-            <li>Window layout preferences</li>
-            <li>Theme behavior</li>
-            <li>Local storage diagnostics</li>
-          </ul>
-        </section>
-        <section className="panel panel--stack">
-          <div className="panel__head">
-            <div>
-              <div className="panel__eyebrow">Diagnostics</div>
-              <h3>Placeholder system state</h3>
-            </div>
-          </div>
-          <div className="field-stack">
-            <div className="field-row">
-              <span>Frontend</span>
-              <strong>React shell</strong>
-            </div>
-            <div className="field-row">
-              <span>Desktop runtime</span>
-              <strong>Tauri scaffold</strong>
-            </div>
-            <div className="field-row">
-              <span>Data source</span>
-              <strong>Mock data only</strong>
-            </div>
-          </div>
-        </section>
+    <div className="settings-window">
+      <div className="settings-window__title">
+        <div>
+          <h1>Preferences</h1>
+          <p>Dense mock settings surface modeled after desktop slicer preferences</p>
+        </div>
       </div>
-    </PlaceholderPage>
+      <div className="settings-window__body">
+        <nav className="settings-window__nav" aria-label="Settings categories">
+          <button className="active" type="button">General</button>
+          <button type="button">Profiles</button>
+          <button type="button">AI Routing</button>
+          <button type="button">Privacy</button>
+          <button type="button">Advanced</button>
+        </nav>
+        <div className="settings-window__content">
+          <SettingsGroup title="General Settings">
+            {settingsRows.map(([label, value]) => (
+              <ControlRow label={label} key={label}>
+                <MockInput value={value} />
+              </ControlRow>
+            ))}
+          </SettingsGroup>
+          <SettingsGroup title="Presets">
+            <ControlRow label="Auto sync user presets"><MockCheckbox checked /></ControlRow>
+            <ControlRow label="Update built-in presets automatically"><MockCheckbox checked /></ControlRow>
+            <ControlRow label="Remember printer configuration"><MockCheckbox checked /></ControlRow>
+            <ControlRow label="Show startup screen"><MockCheckbox checked /></ControlRow>
+            <ControlRow label="Warn before destructive changes"><MockCheckbox checked /></ControlRow>
+          </SettingsGroup>
+        </div>
+      </div>
+    </div>
   );
 }

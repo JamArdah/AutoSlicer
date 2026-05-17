@@ -1,30 +1,23 @@
-import { Badge } from "../components/Badge";
-import { PlaceholderPage } from "../components/PlaceholderPage";
+import { historyColumns, historyRows, recentProjects } from "../data/mock";
+import { CompactTable, ProjectTile } from "../components/controls";
 
 export function HistoryPage() {
   return (
-    <PlaceholderPage
-      title="History"
-      subtitle="Project records"
-      description="This panel mirrors the shape of a real desktop log/history view, but remains empty until later phases add persistence."
-      status="Empty"
-      icon="history"
-    >
-      <section className="panel panel--stack">
-        <div className="panel__head">
+    <div className="history-workspace">
+      <section className="history-panel">
+        <div className="history-toolbar">
           <div>
-            <div className="panel__eyebrow">Records</div>
-            <h3>Saved projects</h3>
-          </div>
-          <Badge tone="neutral">0 entries</Badge>
-        </div>
-        <div className="empty-state">
-          <div className="empty-state__title">Nothing saved yet</div>
-          <div className="empty-state__copy">
-            Once project generation is implemented, each prepared model will appear here with its report and feedback.
+            <h1>Recent optimization records</h1>
+            <p>Local mock history with realistic test metadata</p>
           </div>
         </div>
+        <div className="project-strip">
+          {recentProjects.slice(0, 3).map((project) => (
+          <ProjectTile key={project.name} {...project} />
+          ))}
+        </div>
+        <CompactTable columns={historyColumns} rows={historyRows} />
       </section>
-    </PlaceholderPage>
+    </div>
   );
 }

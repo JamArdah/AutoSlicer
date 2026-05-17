@@ -1,6 +1,6 @@
 import type { PageId } from "../types";
 
-export const defaultPageId: PageId = "dashboard";
+export const defaultPageId: PageId = "new-project";
 
 export function isPageId(value: string): value is PageId {
   return [

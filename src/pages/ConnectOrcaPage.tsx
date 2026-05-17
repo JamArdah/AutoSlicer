@@ -1,67 +1,31 @@
-import { Badge } from "../components/Badge";
-import { PlaceholderPage } from "../components/PlaceholderPage";
-import { Icon } from "../components/Icon";
+import { FolderOpen, RefreshCw } from "lucide-react";
+import { ControlRow, MockInput, SettingsGroup, StatusChip, ToolButton } from "../components/controls";
 
 export function ConnectOrcaPage() {
   return (
-    <PlaceholderPage
-      title="Connect Orca"
-      subtitle="Local setup"
-      description="This page reserves the future Orca discovery flow, local config path selection, and profile scanning. For Phase 1 it is only a polished placeholder."
-      status="Stubbed"
-      icon="plug"
-    >
-      <div className="grid-2">
-        <section className="panel panel--stack">
-          <div className="panel__head">
-            <div>
-              <div className="panel__eyebrow">Connection</div>
-              <h3>OrcaSlicer location</h3>
-            </div>
-            <Badge tone="neutral">Not configured</Badge>
+    <div className="control-workspace">
+      <section className="control-panel-wide">
+        <div className="page-title-row">
+          <h1>Connect OrcaSlicer</h1>
+          <div className="button-row">
+            <ToolButton icon={FolderOpen} label="Locate" />
+            <ToolButton icon={RefreshCw} label="Rescan" disabled />
           </div>
-          <div className="field-stack">
-            <div className="field-row">
-              <span>Application path</span>
-              <strong>Not set</strong>
-            </div>
-            <div className="field-row">
-              <span>Config folder</span>
-              <strong>Not set</strong>
-            </div>
-            <div className="field-row">
-              <span>Profile scan</span>
-              <strong>Waiting for implementation</strong>
-            </div>
+        </div>
+        <SettingsGroup title="Connection paths">
+          <ControlRow label="Application"><MockInput value="C:\\Program Files\\OrcaSlicer\\orca-slicer.exe" /></ControlRow>
+          <ControlRow label="Configuration folder"><MockInput value="%APPDATA%\\OrcaSlicer\\user" /></ControlRow>
+          <ControlRow label="Last scan"><StatusChip tone="warn">2026-05-17 14:32 test scan</StatusChip></ControlRow>
+        </SettingsGroup>
+        <SettingsGroup title="Profile inventory">
+          <div className="inventory-grid">
+            <div className="inventory-cell"><strong>4</strong><span>Printer profiles</span></div>
+            <div className="inventory-cell"><strong>12</strong><span>Filament presets</span></div>
+            <div className="inventory-cell"><strong>8</strong><span>Process presets</span></div>
+            <div className="inventory-cell"><strong>3</strong><span>Bed plate options</span></div>
           </div>
-          <div className="inline-actions">
-            <button className="ghost-button" type="button">
-              <Icon name="folder" className="icon icon--small" />
-              Locate OrcaSlicer
-            </button>
-            <button className="primary-button" type="button">
-              <Icon name="refresh" className="icon icon--small" />
-              Rescan profiles
-            </button>
-          </div>
-        </section>
-
-        <section className="panel panel--stack">
-          <div className="panel__head">
-            <div>
-              <div className="panel__eyebrow">Plan</div>
-              <h3>What this will eventually read</h3>
-            </div>
-          </div>
-          <ul className="bullet-list">
-            <li>Printer profiles</li>
-            <li>Filament profiles</li>
-            <li>Process profiles</li>
-            <li>Bed plate options</li>
-            <li>Local configuration metadata</li>
-          </ul>
-        </section>
-      </div>
-    </PlaceholderPage>
+        </SettingsGroup>
+      </section>
+    </div>
   );
 }

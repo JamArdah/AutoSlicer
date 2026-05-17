@@ -1,54 +1,29 @@
-import { Badge } from "../components/Badge";
-import { PlaceholderPage } from "../components/PlaceholderPage";
-
-const overrides = [
-  { setting: "Ironing", value: "Disabled" },
-  { setting: "Infill Density", value: "25%" },
-  { setting: "Support Enabled", value: "Exact value later" }
-];
+import { overrideColumns, overrideRows } from "../data/mock";
+import { CompactTable, ControlRow, MockInput, SettingsGroup, ToolButton } from "../components/controls";
+import { Plus, Search } from "lucide-react";
 
 export function ManualOverridesPage() {
   return (
-    <PlaceholderPage
-      title="Manual Overrides"
-      subtitle="Exact-value locks"
-      description="The final product will validate exact values before saving. Phase 1 only shows the structure and visual density."
-      status="Locked values later"
-      icon="lock"
-    >
-      <div className="grid-2">
-        <section className="panel panel--stack">
-          <div className="panel__head">
-            <div>
-              <div className="panel__eyebrow">Overrides</div>
-              <h3>Examples</h3>
-            </div>
-            <Badge tone="warning">Mock only</Badge>
+    <div className="table-workspace">
+      <section className="table-panel">
+        <div className="page-title-row">
+          <div>
+            <h1>Manual Overrides</h1>
+            <p>Exact test values the mock AI must not change</p>
           </div>
-          <div className="override-list">
-            {overrides.map((item) => (
-              <div className="override-row" key={item.setting}>
-                <div className="override-row__setting">{item.setting}</div>
-                <div className="override-row__value">{item.value}</div>
-              </div>
-            ))}
+          <div className="button-row">
+            <ToolButton icon={Search} label="Find setting" />
+            <ToolButton icon={Plus} label="Add override" />
           </div>
-        </section>
-        <section className="panel panel--stack">
-          <div className="panel__head">
-            <div>
-              <div className="panel__eyebrow">Rule</div>
-              <h3>How this will behave later</h3>
-            </div>
-          </div>
-          <ul className="bullet-list">
-            <li>User enters the exact locked value</li>
-            <li>AI can see it but cannot change it</li>
-            <li>Validation blocks impossible values</li>
-            <li>Risky values are warned before save</li>
-          </ul>
-        </section>
-      </div>
-    </PlaceholderPage>
+        </div>
+        <CompactTable columns={overrideColumns} rows={overrideRows} />
+        <SettingsGroup title="Selected override detail">
+          <ControlRow label="Setting key"><MockInput value="ironing_enabled" /></ControlRow>
+          <ControlRow label="Manual value"><MockInput value="Disabled" /></ControlRow>
+          <ControlRow label="Validation"><MockInput value="Accepted by mock validator" /></ControlRow>
+          <ControlRow label="AI behavior"><MockInput value="Visible but not editable" /></ControlRow>
+        </SettingsGroup>
+      </section>
+    </div>
   );
 }

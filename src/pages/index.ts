@@ -1,10 +1,10 @@
-export { DashboardPage } from "./DashboardPage";
-export { ConnectOrcaPage } from "./ConnectOrcaPage";
-export { NewProjectPage } from "./NewProjectPage";
-export { OptimizationModesPage } from "./OptimizationModesPage";
-export { ManualOverridesPage } from "./ManualOverridesPage";
 export { AISettingsPage } from "./AISettingsPage";
+export { ConnectOrcaPage } from "./ConnectOrcaPage";
+export { DashboardPage } from "./DashboardPage";
 export { HistoryPage } from "./HistoryPage";
 export { LearnedPreferencesPage } from "./LearnedPreferencesPage";
+export { ManualOverridesPage } from "./ManualOverridesPage";
+export { NewProjectPage } from "./NewProjectPage";
+export { OptimizationModesPage } from "./OptimizationModesPage";
 export { PrivacyPage } from "./PrivacyPage";
 export { SettingsPage } from "./SettingsPage";

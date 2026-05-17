@@ -1,9 +1,7 @@
-import { useState } from "react";
-import { BottomBar } from "./components/BottomBar";
-import { Sidebar } from "./components/Sidebar";
-import { TopChrome } from "./components/TopChrome";
-import { pageMeta, projectStatus, sidebarItems } from "./data/mock";
+import { useState, type ReactNode } from "react";
+import { DesktopShell } from "./components/DesktopShell";
 import { defaultPageId, isPageId } from "./lib/navigation";
+import type { PageId } from "./types";
 import {
   AISettingsPage,
   ConnectOrcaPage,
@@ -16,9 +14,8 @@ import {
   PrivacyPage,
   SettingsPage
 } from "./pages";
-import type { PageId } from "./types";
 
-const pageComponents: Record<PageId, JSX.Element> = {
+const pages: Record<PageId, ReactNode> = {
   dashboard: <DashboardPage />,
   "connect-orca": <ConnectOrcaPage />,
   "new-project": <NewProjectPage />,
@@ -37,27 +34,14 @@ export default function App() {
     return isPageId(hash) ? hash : defaultPageId;
   });
 
-  function handleSelect(pageId: PageId) {
-    setActivePage(pageId);
-    window.location.hash = pageId;
+  function handleNavigate(page: PageId) {
+    setActivePage(page);
+    window.location.hash = page;
   }
 
   return (
-    <div className="app-shell">
-      <Sidebar items={sidebarItems} activeId={activePage} onSelect={handleSelect} />
-
-      <main className="workspace">
-        <TopChrome project={projectStatus} />
-
-        <div className="workspace__content">
-          <div className="workspace__surface">{pageComponents[activePage]}</div>
-        </div>
-
-        <BottomBar
-          leftMessage="Phase 1 shell is ready."
-          rightMessage="No Orca interop, AI calls, billing, viewer, or registry logic yet."
-        />
-      </main>
-    </div>
+    <DesktopShell activePage={activePage} onNavigate={handleNavigate}>
+      {pages[activePage]}
+    </DesktopShell>
   );
 }

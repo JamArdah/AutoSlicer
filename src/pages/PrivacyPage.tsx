@@ -1,49 +1,31 @@
-import { Badge } from "../components/Badge";
-import { PlaceholderPage } from "../components/PlaceholderPage";
+import { ControlRow, MockToggle, SegmentedTabs, SettingsGroup, StatusChip } from "../components/controls";
 
 export function PrivacyPage() {
   return (
-    <PlaceholderPage
-      title="Privacy & AI Data Use"
-      subtitle="Consent and sharing"
-      description="This page keeps the product's privacy-first structure visible, with dense panels for consent and analysis-mode selection."
-      status="Default locked"
-      icon="shield"
-    >
-      <div className="grid-2">
-        <section className="panel panel--stack">
-          <div className="panel__head">
-            <div>
-              <div className="panel__eyebrow">Consent</div>
-              <h3>Analysis modes</h3>
-            </div>
-            <Badge tone="accent">Required later</Badge>
-          </div>
-          <div className="mode-stack">
-            <div className="mode-line">
-              <div className="mode-line__title">Full Model AI Analysis</div>
-              <div className="mode-line__copy">Best results, but more data exposure in later cloud-enabled phases.</div>
-            </div>
-            <div className="mode-line">
-              <div className="mode-line__title">Text Summary Only</div>
-              <div className="mode-line__copy">Keeps the full model local and sends only summaries later.</div>
-            </div>
-          </div>
-        </section>
-        <section className="panel panel--stack">
-          <div className="panel__head">
-            <div>
-              <div className="panel__eyebrow">Defaults</div>
-              <h3>Privacy posture</h3>
-            </div>
-          </div>
-          <ul className="bullet-list">
-            <li>Photo analysis off by default</li>
-            <li>Anonymous sharing off by default</li>
-            <li>No cloud uploads in Phase 1</li>
-          </ul>
-        </section>
-      </div>
-    </PlaceholderPage>
+    <div className="privacy-workspace">
+      <section className="privacy-panel">
+        <div className="policy-panel">
+          <h1>Privacy & AI Data Use</h1>
+          <p>
+            Test setup profile: Text Summary Only, photo analysis off, anonymous feedback off. No uploads, cloud model calls, or sharing are active.
+          </p>
+        </div>
+        <div className="privacy-grid">
+          <SettingsGroup title="Model analysis mode">
+            <SegmentedTabs tabs={["Text Summary Only", "Full Model AI Analysis"]} active="Text Summary Only" />
+            <ControlRow label="Cloud uploads"><StatusChip tone="ok">Disabled</StatusChip></ControlRow>
+            <ControlRow label="Model files"><StatusChip tone="ok">Local only</StatusChip></ControlRow>
+            <ControlRow label="Photo analysis"><MockToggle /></ControlRow>
+            <ControlRow label="Anonymous feedback"><MockToggle /></ControlRow>
+          </SettingsGroup>
+          <SettingsGroup title="Setup agreement">
+            <ControlRow label="Agreement required"><MockToggle checked /></ControlRow>
+            <ControlRow label="Agreement status"><StatusChip tone="ok">Accepted in test profile</StatusChip></ControlRow>
+            <ControlRow label="Data mode"><StatusChip tone="ai">More private test mode</StatusChip></ControlRow>
+            <ControlRow label="Local deletion"><StatusChip tone="idle">Available later</StatusChip></ControlRow>
+          </SettingsGroup>
+        </div>
+      </section>
+    </div>
   );
 }

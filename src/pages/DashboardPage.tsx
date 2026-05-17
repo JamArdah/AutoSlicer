@@ -1,86 +1,44 @@
-import { Badge } from "../components/Badge";
-import { MetricCard } from "../components/MetricCard";
-import { PlaceholderPage } from "../components/PlaceholderPage";
-import { Icon } from "../components/Icon";
-import { dashboardCards, quickStats, workflowChecklist } from "../data/mock";
+import { FolderOpen, Plus } from "lucide-react";
+import { recentProjects } from "../data/mock";
+import { BuildPlateMock, ProjectTile, ToolButton } from "../components/controls";
 
 export function DashboardPage() {
   return (
-    <PlaceholderPage
-      title="Dashboard"
-      subtitle="Workspace overview"
-      description="This dashboard is designed like a desktop slicer companion: dense panels, compact status, and strong visual hierarchy."
-      status="Phase 1 shell"
-      icon="home"
-    >
-      <div className="dashboard-grid">
-        <section className="panel panel--stack">
-          <div className="panel__head">
-            <div>
-              <div className="panel__eyebrow">Session</div>
-              <h3>Current project state</h3>
-            </div>
-            <Badge tone="warning">Untitled</Badge>
+    <div className="home-layout">
+      <section className="home-actions">
+        <button className="home-action" type="button">
+          <div className="home-action__icon"><Plus size={22} /></div>
+          <div>
+            <strong>New Project</strong>
+            <span>Start bracket-arm-v04 prep</span>
           </div>
-          <div className="status-list">
-            <div className="status-row">
-              <span>Project</span>
-              <strong>No model loaded</strong>
-            </div>
-            <div className="status-row">
-              <span>Orca</span>
-              <strong>Disconnected</strong>
-            </div>
-            <div className="status-row">
-              <span>AI</span>
-              <strong>MockProvider</strong>
-            </div>
-            <div className="status-row">
-              <span>Privacy</span>
-              <strong>Text Summary Only</strong>
-            </div>
+        </button>
+        <button className="home-action" type="button">
+          <div className="home-action__icon"><FolderOpen size={22} /></div>
+          <div>
+            <strong>Open Project</strong>
+            <span>Load autoslicer_bracket_mock.3mf</span>
           </div>
-        </section>
-
-        <section className="panel panel--stack">
-          <div className="panel__head">
-            <div>
-              <div className="panel__eyebrow">Workflow</div>
-              <h3>Phase 1 path</h3>
-            </div>
-            <Badge tone="neutral">Mock only</Badge>
+        </button>
+      </section>
+      <section className="workspace-split">
+        <div className="workspace-main">
+          <div className="workspace-heading">
+            <h1>Recently opened</h1>
+            <ToolButton icon={FolderOpen} label="Browse" disabled />
           </div>
-          <div className="workflow-track">
-            {workflowChecklist.map((step, index) => (
-              <div key={step} className="workflow-step">
-                <div className="workflow-step__index">{index + 1}</div>
-                <div className="workflow-step__label">{step}</div>
-              </div>
+          <div className="project-grid">
+            {recentProjects.map((project) => (
+              <ProjectTile key={project.name} {...project} />
             ))}
           </div>
-        </section>
-      </div>
-
-      <section className="stats-row">
-        {quickStats.map((stat) => (
-          <MetricCard key={stat.label} stat={stat} />
-        ))}
+        </div>
+        <aside className="right-panel">
+          <h2>Active session preview</h2>
+          <BuildPlateMock compact />
+          <div className="panel-note">Test model loaded for mockup: bracket-arm-v04.stl. Export and Orca launch remain disabled in Phase 1.</div>
+        </aside>
       </section>
-
-      <section className="grid-3">
-        {dashboardCards.map((card, index) => (
-          <article className="panel panel--feature" key={card.title}>
-            <div className="panel__head">
-              <div>
-                <div className="panel__eyebrow">00{index + 1}</div>
-                <h3>{card.title}</h3>
-              </div>
-              <Icon name="check" className="icon icon--small icon--good" />
-            </div>
-            <p>{card.body}</p>
-          </article>
-        ))}
-      </section>
-    </PlaceholderPage>
+    </div>
   );
 }

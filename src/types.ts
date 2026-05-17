@@ -1,3 +1,5 @@
+import type { LucideIcon } from "lucide-react";
+
 export type PageId =
   | "dashboard"
   | "connect-orca"
@@ -10,32 +12,25 @@ export type PageId =
   | "privacy"
   | "settings";
 
-export type SidebarItem = {
+export type PageDefinition = {
   id: PageId;
   label: string;
-  description: string;
-  badge?: string;
+  shortLabel: string;
+  panelTitle: string;
+  icon: LucideIcon;
 };
 
-export type PageMeta = {
-  id: PageId;
-  label: string;
-  subtitle: string;
-  title: string;
-  description: string;
-};
+export type StatusTone = "idle" | "ok" | "warn" | "ai";
 
-export type ProjectStatus = {
-  projectName: string;
-  projectState: string;
-  connectionState: string;
-  aiState: string;
-  privacyState: string;
-  creditState: string;
-};
-
-export type QuickStat = {
+export type SelectOption = {
   label: string;
   value: string;
-  tone: "neutral" | "accent" | "purple" | "warning" | "good";
 };
+
+export type TableColumn = {
+  key: string;
+  label: string;
+  width?: string;
+};
+
+export type TableRow = Record<string, string>;
