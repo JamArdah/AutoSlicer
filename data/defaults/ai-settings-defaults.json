@@ -1,0 +1,45 @@
+{
+  "default_ai_mode": "mock",
+  "available_ai_modes": [
+    "mock",
+    "managed_cloud_placeholder",
+    "bring_your_own_key_placeholder",
+    "future_local_model_placeholder"
+  ],
+  "testing": {
+    "provider": "MockProvider",
+    "real_api_calls_enabled": false,
+    "requires_api_key": false,
+    "spend_api_credits": false
+  },
+  "future_model_defaults": {
+    "standard": {
+      "intake_model": "GPT-5 mini",
+      "strategy_model": "GPT-5.4 mini",
+      "setting_value_model": "GPT-5 mini",
+      "report_model": "GPT-5 mini",
+      "feedback_model": "GPT-5 mini"
+    },
+    "deep_pass": {
+      "intake_model": "GPT-5 mini",
+      "strategy_model": "GPT-5.4 mini or GPT-5.4",
+      "setting_value_model": "GPT-5 mini or GPT-5.4 mini",
+      "report_model": "GPT-5 mini",
+      "feedback_model": "GPT-5 mini"
+    },
+    "max_plan": {
+      "intake_model": "GPT-5.4 mini or GPT-5.5",
+      "strategy_model": "GPT-5.5",
+      "high_impact_setting_model": "GPT-5.5",
+      "routine_setting_model": "GPT-5 mini or GPT-5.4 mini",
+      "report_model": "GPT-5 mini or GPT-5.4 mini",
+      "photo_feedback_model": "GPT-5.4 mini or GPT-5.5"
+    }
+  },
+  "confirmations": {
+    "require_confirmation_before_deep_pass": true,
+    "require_confirmation_before_premium_deep_pass": true,
+    "require_confirmation_before_photo_analysis": true,
+    "require_confirmation_before_full_model_cloud_analysis": true
+  }
+}

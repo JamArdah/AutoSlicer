@@ -1,0 +1,23 @@
+{
+  "privacy_policy_agreement_required": true,
+  "privacy_policy_agreed": false,
+  "model_analysis_modes": [
+    {
+      "id": "full_model_ai_analysis",
+      "name": "Full Model AI Analysis",
+      "description": "Recommended for best results. AutoSlicer may send the model file, rendered model screenshots, or deeper model analysis data to the AI system when real cloud AI is enabled.",
+      "default": true
+    },
+    {
+      "id": "text_summary_only",
+      "name": "Text Summary Only",
+      "description": "More private. AutoSlicer keeps the full model file local and sends only a text-based geometry summary to the AI.",
+      "default": false
+    }
+  ],
+  "default_model_analysis_mode": "full_model_ai_analysis",
+  "photo_analysis_enabled_by_default": false,
+  "anonymous_feedback_sharing_enabled_by_default": false,
+  "anonymous_ai_logic_error_sharing_enabled_by_default": false,
+  "cloud_uploads_enabled_in_mvp": false
+}

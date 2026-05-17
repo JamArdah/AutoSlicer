@@ -1,0 +1,294 @@
+[
+  {
+    "category": "Bed Adhesion / First Layer Failures",
+    "tags": [
+      "Print detached from bed",
+      "Corners lifted",
+      "Warping",
+      "First layer did not stick",
+      "First layer too squished",
+      "First layer too high",
+      "Brim was not enough",
+      "Brim was unnecessary",
+      "Print knocked over",
+      "Small contact area caused failure",
+      "Tall/thin model became unstable",
+      "Bed plate was not ideal for material",
+      "Plate may have been dirty",
+      "Z-offset / bed leveling issue suspected"
+    ]
+  },
+  {
+    "category": "Visual Appearance / Surface Quality Failures",
+    "tags": [
+      "Layer lines too visible",
+      "Rough outer walls",
+      "Poor top surface",
+      "Poor bottom surface",
+      "Uneven surface finish",
+      "Ringing / ghosting",
+      "Blobs or zits",
+      "Seam too visible",
+      "Seam placed in bad location",
+      "Small details were lost",
+      "Top layers have gaps",
+      "Ironing made surface worse",
+      "Scars from supports on visible surfaces",
+      "Walls look wavy"
+    ]
+  },
+  {
+    "category": "Support Failures",
+    "tags": [
+      "Supports too hard to remove",
+      "Supports damaged the model",
+      "Supports damaged cosmetic surface",
+      "Too much support material",
+      "Not enough support",
+      "Support failed during print",
+      "Support interface fused to model",
+      "Support left rough marks",
+      "Support placement was bad",
+      "Supports were placed on visible face",
+      "Tree/organic supports failed",
+      "Manual support painting was needed"
+    ]
+  },
+  {
+    "category": "Stringing / Oozing / Retraction Problems",
+    "tags": [
+      "Stringing",
+      "Heavy stringing",
+      "Fine hair-like strings",
+      "Oozing during travel moves",
+      "Blobs at travel start/stop",
+      "Retraction too low",
+      "Retraction too high",
+      "Temperature may have been too high",
+      "Filament may be wet",
+      "TPU/flexible filament stringing",
+      "Silk PLA stringing",
+      "PETG stringing"
+    ]
+  },
+  {
+    "category": "Over-Extrusion / Under-Extrusion Problems",
+    "tags": [
+      "Over-extrusion",
+      "Under-extrusion",
+      "Gaps between lines",
+      "Bulging corners",
+      "Inconsistent extrusion",
+      "Missing lines",
+      "Walls not bonding",
+      "Top layer gaps",
+      "Extruder clicking",
+      "Partial clog suspected",
+      "Flow ratio seemed too high",
+      "Flow ratio seemed too low",
+      "Pressure advance seemed wrong",
+      "Worn nozzle suspected"
+    ]
+  },
+  {
+    "category": "Dimensional Accuracy / Fit Failures",
+    "tags": [
+      "Part did not fit",
+      "Holes too small",
+      "Holes too large",
+      "Pegs too tight",
+      "Pegs too loose",
+      "Snap-fit failed",
+      "Threads did not work",
+      "Moving parts fused",
+      "Clearances too tight",
+      "Clearances too loose",
+      "Elephant foot affected fit",
+      "Dimensions were too small",
+      "Dimensions were too large",
+      "Tolerance requirement was misunderstood"
+    ]
+  },
+  {
+    "category": "Strength / Functional Failures",
+    "tags": [
+      "Part broke",
+      "Part cracked",
+      "Weak layer bonding",
+      "Walls too thin",
+      "Infill too weak",
+      "Wrong orientation for strength",
+      "Load-bearing direction was wrong",
+      "Part flexed too much",
+      "Part was too brittle",
+      "Clips/tabs snapped",
+      "Screw holes split",
+      "Strength was sacrificed for low waste",
+      "Strength was sacrificed for surface quality"
+    ]
+  },
+  {
+    "category": "Overhang / Bridge Failures",
+    "tags": [
+      "Overhangs drooped",
+      "Overhangs looked rough",
+      "Bridge failed",
+      "Bridge sagged",
+      "Bridge strings were messy",
+      "Cooling was not enough for overhangs",
+      "Overhang speed too fast",
+      "Bridge speed too fast",
+      "Support was needed but not added",
+      "Orientation created too many overhangs"
+    ]
+  },
+  {
+    "category": "Layer Shift / Mechanical Motion Failures",
+    "tags": [
+      "Layer shift",
+      "X-axis shift",
+      "Y-axis shift",
+      "Print shifted after collision",
+      "Nozzle hit the print",
+      "Tall part wobbled",
+      "Travel move knocked part loose",
+      "Speed/acceleration too aggressive",
+      "Belts may be loose",
+      "Printer vibration issue",
+      "Z-hop may have been needed",
+      "Collision with support"
+    ]
+  },
+  {
+    "category": "Warping / Heat / Cooling Problems",
+    "tags": [
+      "Warping",
+      "Corners curled upward",
+      "Part cracked during print",
+      "Layer separation",
+      "Draft/room temperature issue suspected",
+      "Cooling too high",
+      "Cooling too low",
+      "Bed temperature too low",
+      "Bed temperature too high",
+      "Nozzle temperature too low",
+      "Nozzle temperature too high",
+      "Large flat part warped",
+      "Thin edges curled"
+    ]
+  },
+  {
+    "category": "Filament / Material-Specific Problems",
+    "tags": [
+      "Filament may be wet",
+      "Filament brand behaves differently",
+      "Old filament",
+      "Brittle filament",
+      "Silk PLA issue",
+      "Matte PLA issue",
+      "PETG issue",
+      "TPU issue",
+      "ABS/ASA issue",
+      "Nylon issue",
+      "Carbon fiber filament issue",
+      "Filament tangled",
+      "Filament grinding",
+      "Filament broke during print",
+      "Side spool feeding issue",
+      "Tube path caused friction"
+    ]
+  },
+  {
+    "category": "Multi-Material / AMS / Color Change Failures",
+    "tags": [
+      "Color purge was too much",
+      "Color bleeding",
+      "Wrong color placement",
+      "Prime tower issue",
+      "Too much filament waste",
+      "Purge amount too low",
+      "Purge amount too high",
+      "Filament swap failed",
+      "AMS feed issue",
+      "Multi-material seam looked bad",
+      "Support material did not separate well",
+      "Material compatibility issue"
+    ]
+  },
+  {
+    "category": "Print-in-Place / Moving Part Failures",
+    "tags": [
+      "Moving parts fused",
+      "Joints too tight",
+      "Joints too loose",
+      "Hinges did not move",
+      "Gear teeth fused",
+      "Clearance was too small",
+      "Clearance was too large",
+      "Elephant foot fused moving parts",
+      "Supports interfered with movement",
+      "Orientation made joints worse",
+      "Part broke while freeing joints",
+      "Moving mechanism was not understood by AI"
+    ]
+  },
+  {
+    "category": "Model Geometry / File Problems",
+    "tags": [
+      "Non-manifold model",
+      "Broken mesh",
+      "Holes in mesh",
+      "Floating geometry",
+      "Thin walls",
+      "Features too small for nozzle",
+      "Text/details too small",
+      "Model not flat on bed",
+      "Model scale was wrong",
+      "Intersecting parts",
+      "Unsupported islands",
+      "Bad normals",
+      "Shells not connected",
+      "AI should have warned about model issue"
+    ]
+  },
+  {
+    "category": "Slicer / AI Settings Logic Problems",
+    "tags": [
+      "AI misunderstood my prompt",
+      "AI ignored my main priority",
+      "AI ignored Manual Override",
+      "AI failed to ask an important question",
+      "AI chose wrong orientation",
+      "AI chose wrong support strategy",
+      "AI chose wrong layer height",
+      "AI chose wrong infill",
+      "AI chose wrong wall count",
+      "AI chose wrong speed",
+      "AI chose wrong temperature",
+      "AI chose wrong bed adhesion setting",
+      "AI prioritized speed over quality incorrectly",
+      "AI prioritized low waste over strength incorrectly",
+      "AI made settings too aggressive",
+      "AI made settings too conservative",
+      "AI should have warned me before printing"
+    ]
+  },
+  {
+    "category": "User Preference / Result Did Not Match Expectation",
+    "tags": [
+      "Print was good but took too long",
+      "Print used too much filament",
+      "Too much support material",
+      "Quality was not worth the extra time",
+      "Strength was more important than AI assumed",
+      "Surface finish was more important than AI assumed",
+      "I wanted less post-processing",
+      "I wanted cleaner supports",
+      "I wanted faster print time",
+      "I disliked the chosen orientation",
+      "I disliked the seam location",
+      "I disliked the support style",
+      "I disliked ironing"
+    ]
+  }
+]

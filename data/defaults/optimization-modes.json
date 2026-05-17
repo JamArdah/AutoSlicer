@@ -1,0 +1,50 @@
+[
+  {
+    "id": "max_detail",
+    "name": "Max Detail",
+    "description": "Prioritizes small details, smoother curves, cleaner outer walls, and fine surface quality.",
+    "default_enabled": false
+  },
+  {
+    "id": "low_waste",
+    "name": "Low Waste",
+    "description": "Reduces filament usage, support waste, purge waste, and unnecessary overbuilding.",
+    "default_enabled": false
+  },
+  {
+    "id": "max_strength",
+    "name": "Max Strength",
+    "description": "Prioritizes mechanical strength, wall count, infill, orientation, and layer bonding.",
+    "default_enabled": false
+  },
+  {
+    "id": "fast_print",
+    "name": "Fast Print",
+    "description": "Reduces print time while keeping acceptable quality.",
+    "default_enabled": false
+  },
+  {
+    "id": "minimal_supports",
+    "name": "Minimal Supports",
+    "description": "Reduces supports, support scars, and post-processing.",
+    "default_enabled": false
+  },
+  {
+    "id": "best_surface_finish",
+    "name": "Best Surface Finish",
+    "description": "Prioritizes clean visible surfaces, better seam placement, and improved top surfaces.",
+    "default_enabled": false
+  },
+  {
+    "id": "dimensional_accuracy",
+    "name": "Dimensional Accuracy",
+    "description": "Prioritizes fit, tolerances, hole compensation, elephant foot handling, and conservative settings.",
+    "default_enabled": false
+  },
+  {
+    "id": "low_failure_risk",
+    "name": "Low Failure Risk",
+    "description": "Prioritizes reliability, bed adhesion, conservative speeds, safer supports, and warnings.",
+    "default_enabled": true
+  }
+]
