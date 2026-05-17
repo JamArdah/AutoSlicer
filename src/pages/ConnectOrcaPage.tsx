@@ -1,31 +1,30 @@
-import { FolderOpen, RefreshCw } from "lucide-react";
-import { ControlRow, MockInput, SettingsGroup, StatusChip, ToolButton } from "../components/controls";
+import { FolderSearch, RefreshCw } from "lucide-react";
+import { WorkspaceFrame } from "../components/SlicerPlate";
+import { DataRow, Panel, ToolbarButton } from "../components/controls";
+import { connectionRows } from "../data/mock";
 
 export function ConnectOrcaPage() {
   return (
-    <div className="control-workspace">
-      <section className="control-panel-wide">
-        <div className="page-title-row">
-          <h1>Connect OrcaSlicer</h1>
-          <div className="button-row">
-            <ToolButton icon={FolderOpen} label="Locate" />
-            <ToolButton icon={RefreshCw} label="Rescan" disabled />
-          </div>
+    <WorkspaceFrame title="Connect Orca" subtitle="Desktop setup panel with mock profile scan data" plateVariant="dimmed">
+      <div className="workspace-dock workspace-dock--control">
+        <div className="panel-action-row">
+          <ToolbarButton icon={FolderSearch} label="Locate Orca Install" />
+          <ToolbarButton icon={RefreshCw} label="Run Mock Scan" disabled />
         </div>
-        <SettingsGroup title="Connection paths">
-          <ControlRow label="Application"><MockInput value="C:\\Program Files\\OrcaSlicer\\orca-slicer.exe" /></ControlRow>
-          <ControlRow label="Configuration folder"><MockInput value="%APPDATA%\\OrcaSlicer\\user" /></ControlRow>
-          <ControlRow label="Last scan"><StatusChip tone="warn">2026-05-17 14:32 test scan</StatusChip></ControlRow>
-        </SettingsGroup>
-        <SettingsGroup title="Profile inventory">
-          <div className="inventory-grid">
-            <div className="inventory-cell"><strong>4</strong><span>Printer profiles</span></div>
-            <div className="inventory-cell"><strong>12</strong><span>Filament presets</span></div>
-            <div className="inventory-cell"><strong>8</strong><span>Process presets</span></div>
-            <div className="inventory-cell"><strong>3</strong><span>Bed plate options</span></div>
+        <Panel title="Connection status" meta="Reference-only paths, no filesystem writes">
+          {connectionRows.map(([label, value]) => (
+            <DataRow label={label} value={value} key={label} />
+          ))}
+        </Panel>
+        <Panel title="Profile groups" meta="Mock counts shown for layout only">
+          <div className="profile-grid">
+            <div><strong>4</strong><span>Printers</span></div>
+            <div><strong>12</strong><span>Filaments</span></div>
+            <div><strong>8</strong><span>Processes</span></div>
+            <div><strong>3</strong><span>Bed plates</span></div>
           </div>
-        </SettingsGroup>
-      </section>
-    </div>
+        </Panel>
+      </div>
+    </WorkspaceFrame>
   );
 }

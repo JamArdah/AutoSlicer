@@ -1,40 +1,36 @@
+import { WorkspaceFrame } from "../components/SlicerPlate";
+import { DataRow, Panel, SelectField, Toggle } from "../components/controls";
 import { settingsRows } from "../data/mock";
-import { ControlRow, MockCheckbox, MockInput, SettingsGroup } from "../components/controls";
 
 export function SettingsPage() {
   return (
-    <div className="settings-window">
-      <div className="settings-window__title">
-        <div>
-          <h1>Preferences</h1>
-          <p>Dense mock settings surface modeled after desktop slicer preferences</p>
-        </div>
-      </div>
-      <div className="settings-window__body">
+    <WorkspaceFrame title="Settings" subtitle="Dense desktop preferences surface" plateVariant="dimmed">
+      <div className="settings-window">
         <nav className="settings-window__nav" aria-label="Settings categories">
-          <button className="active" type="button">General</button>
+          <button className="is-active" type="button">General</button>
           <button type="button">Profiles</button>
           <button type="button">AI Routing</button>
           <button type="button">Privacy</button>
           <button type="button">Advanced</button>
         </nav>
         <div className="settings-window__content">
-          <SettingsGroup title="General Settings">
+          <Panel title="General settings" meta="Mock preferences">
             {settingsRows.map(([label, value]) => (
-              <ControlRow label={label} key={label}>
-                <MockInput value={value} />
-              </ControlRow>
+              <DataRow label={label} value={value} key={label} />
             ))}
-          </SettingsGroup>
-          <SettingsGroup title="Presets">
-            <ControlRow label="Auto sync user presets"><MockCheckbox checked /></ControlRow>
-            <ControlRow label="Update built-in presets automatically"><MockCheckbox checked /></ControlRow>
-            <ControlRow label="Remember printer configuration"><MockCheckbox checked /></ControlRow>
-            <ControlRow label="Show startup screen"><MockCheckbox checked /></ControlRow>
-            <ControlRow label="Warn before destructive changes"><MockCheckbox checked /></ControlRow>
-          </SettingsGroup>
+            <DataRow label="Camera control" value="Orbit around selected model" />
+            <SelectField value="dark" options={[{ label: "AutoSlicer dark workspace", value: "dark" }]} />
+          </Panel>
+          <Panel title="Startup and safety" meta="Desktop app behavior">
+            <div className="switch-grid">
+              <span>Restore last workspace <Toggle checked /></span>
+              <span>Show setup on first run <Toggle checked /></span>
+              <span>Warn before export <Toggle checked /></span>
+              <span>Allow direct printer send <Toggle /></span>
+            </div>
+          </Panel>
         </div>
       </div>
-    </div>
+    </WorkspaceFrame>
   );
 }

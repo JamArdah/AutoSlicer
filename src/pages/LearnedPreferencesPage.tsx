@@ -1,23 +1,24 @@
+import { WorkspaceFrame } from "../components/SlicerPlate";
+import { CompactTable, DataRow, Panel, Toggle } from "../components/controls";
 import { learnedColumns, learnedRows } from "../data/mock";
-import { CompactTable, ControlRow, MockToggle, SettingsGroup } from "../components/controls";
 
 export function LearnedPreferencesPage() {
   return (
-    <div className="table-workspace">
-      <section className="table-panel">
-        <div className="table-toolbar">
-          <div>
-            <h1>Learned Preferences</h1>
-            <p>Test lessons derived from local mock print feedback</p>
+    <WorkspaceFrame title="Learned Preferences" subtitle="Local lessons shown as a slicer assistant control surface" plateVariant="dimmed">
+      <div className="workspace-dock workspace-dock--wide">
+        <Panel title="Local lessons" meta="Mock feedback-derived preferences">
+          <CompactTable columns={learnedColumns} rows={learnedRows} />
+        </Panel>
+        <Panel title="Learning controls" meta="Privacy-first defaults">
+          <div className="switch-grid">
+            <span>Use local lessons <Toggle checked /></span>
+            <span>Review before applying <Toggle checked /></span>
+            <span>Share anonymously <Toggle /></span>
+            <span>Photo feedback analysis <Toggle /></span>
           </div>
-        </div>
-        <CompactTable columns={learnedColumns} rows={learnedRows} />
-        <SettingsGroup title="Learning controls">
-          <ControlRow label="Use local lessons"><MockToggle checked /></ControlRow>
-          <ControlRow label="Share anonymously"><MockToggle /></ControlRow>
-          <ControlRow label="Review before applying"><MockToggle checked /></ControlRow>
-        </SettingsGroup>
-      </section>
-    </div>
+          <DataRow label="Storage" value="Local mock data" />
+        </Panel>
+      </div>
+    </WorkspaceFrame>
   );
 }

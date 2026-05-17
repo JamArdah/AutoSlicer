@@ -1,11 +1,9 @@
 import type { ReactNode } from "react";
-import { pages } from "../data/mock";
 import type { PageId } from "../types";
-import { InspectorPanel } from "./InspectorPanel";
-import { MenuBar } from "./MenuBar";
-import { ModeToolbar } from "./ModeToolbar";
-import { SideRail } from "./SideRail";
-import { StatusBar } from "./StatusBar";
+import { AIAssistantPanel } from "./AIAssistantPanel";
+import { RightToolRail } from "./RightToolRail";
+import { TopToolbar } from "./TopToolbar";
+import { WorkflowBar } from "./WorkflowBar";
 
 export function DesktopShell({
   activePage,
@@ -18,14 +16,15 @@ export function DesktopShell({
 }) {
   return (
     <div className="desktop-shell">
-      <MenuBar />
-      <ModeToolbar activePage={activePage} onNavigate={onNavigate} />
-      <div className="app-body">
-        <SideRail pages={pages} activePage={activePage} onNavigate={onNavigate} />
-        <InspectorPanel activePage={activePage} />
-        <main className="workspace-pane">{children}</main>
+      <TopToolbar activePage={activePage} onNavigate={onNavigate} />
+      <div className="app-workbench">
+        <AIAssistantPanel activePage={activePage} onNavigate={onNavigate} />
+        <main className="slicer-workspace">
+          {children}
+          <RightToolRail />
+        </main>
+        <WorkflowBar />
       </div>
-      <StatusBar />
     </div>
   );
 }

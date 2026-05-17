@@ -1,31 +1,27 @@
-import { ControlRow, MockToggle, SegmentedTabs, SettingsGroup, StatusChip } from "../components/controls";
+import { WorkspaceFrame } from "../components/SlicerPlate";
+import { DataRow, LockNote, Panel, SegmentControl, Toggle } from "../components/controls";
 
 export function PrivacyPage() {
   return (
-    <div className="privacy-workspace">
-      <section className="privacy-panel">
-        <div className="policy-panel">
-          <h1>Privacy & AI Data Use</h1>
-          <p>
-            Test setup profile: Text Summary Only, photo analysis off, anonymous feedback off. No uploads, cloud model calls, or sharing are active.
-          </p>
-        </div>
-        <div className="privacy-grid">
-          <SettingsGroup title="Model analysis mode">
-            <SegmentedTabs tabs={["Text Summary Only", "Full Model AI Analysis"]} active="Text Summary Only" />
-            <ControlRow label="Cloud uploads"><StatusChip tone="ok">Disabled</StatusChip></ControlRow>
-            <ControlRow label="Model files"><StatusChip tone="ok">Local only</StatusChip></ControlRow>
-            <ControlRow label="Photo analysis"><MockToggle /></ControlRow>
-            <ControlRow label="Anonymous feedback"><MockToggle /></ControlRow>
-          </SettingsGroup>
-          <SettingsGroup title="Setup agreement">
-            <ControlRow label="Agreement required"><MockToggle checked /></ControlRow>
-            <ControlRow label="Agreement status"><StatusChip tone="ok">Accepted in test profile</StatusChip></ControlRow>
-            <ControlRow label="Data mode"><StatusChip tone="ai">More private test mode</StatusChip></ControlRow>
-            <ControlRow label="Local deletion"><StatusChip tone="idle">Available later</StatusChip></ControlRow>
-          </SettingsGroup>
-        </div>
-      </section>
-    </div>
+    <WorkspaceFrame title="Privacy & AI Data Use" subtitle="Serious setup screen, no uploads enabled" plateVariant="dimmed">
+      <div className="workspace-dock workspace-dock--control">
+        <Panel title="Analysis mode" meta="Default test profile is privacy-conservative">
+          <SegmentControl items={["Text Summary Only", "Full Model AI"]} active="Text Summary Only" />
+          <DataRow label="Model files" value="Local only" tone="ok" />
+          <DataRow label="Cloud uploads" value="Disabled" tone="ok" />
+          <DataRow label="Photo analysis" value="Off by default" />
+          <DataRow label="Anonymous feedback" value="Off by default" />
+        </Panel>
+        <Panel title="Consent state" meta="Mock accepted profile">
+          <div className="switch-grid">
+            <span>Require setup consent <Toggle checked /></span>
+            <span>Allow photo feedback <Toggle /></span>
+            <span>Share anonymous failures <Toggle /></span>
+            <span>Export prompt report <Toggle /></span>
+          </div>
+          <LockNote>No personal data or API keys are uploaded in Phase 1.</LockNote>
+        </Panel>
+      </div>
+    </WorkspaceFrame>
   );
 }

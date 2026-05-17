@@ -1,23 +1,26 @@
+import { WorkspaceFrame } from "../components/SlicerPlate";
+import { CompactTable, Panel } from "../components/controls";
 import { historyColumns, historyRows, recentProjects } from "../data/mock";
-import { CompactTable, ProjectTile } from "../components/controls";
 
 export function HistoryPage() {
   return (
-    <div className="history-workspace">
-      <section className="history-panel">
-        <div className="history-toolbar">
-          <div>
-            <h1>Recent optimization records</h1>
-            <p>Local mock history with realistic test metadata</p>
+    <WorkspaceFrame title="History" subtitle="Compact local mock records" plateVariant="dimmed">
+      <div className="workspace-dock workspace-dock--wide">
+        <Panel title="Recent sessions" meta="Desktop list instead of dashboard metrics">
+          <div className="history-strip">
+            {recentProjects.slice(0, 3).map((project) => (
+              <div className="history-card" key={project.name}>
+                <span />
+                <strong>{project.name}</strong>
+                <small>{project.material} / {project.state}</small>
+              </div>
+            ))}
           </div>
-        </div>
-        <div className="project-strip">
-          {recentProjects.slice(0, 3).map((project) => (
-          <ProjectTile key={project.name} {...project} />
-          ))}
-        </div>
-        <CompactTable columns={historyColumns} rows={historyRows} />
-      </section>
-    </div>
+        </Panel>
+        <Panel title="Optimization records" meta="Local mock rows">
+          <CompactTable columns={historyColumns} rows={historyRows} />
+        </Panel>
+      </div>
+    </WorkspaceFrame>
   );
 }

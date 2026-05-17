@@ -1,33 +1,29 @@
-import { ControlRow, MockInput, MockToggle, SegmentedTabs, SettingsGroup } from "../components/controls";
+import { WorkspaceFrame } from "../components/SlicerPlate";
+import { DataRow, Field, Panel, SegmentControl, Toggle } from "../components/controls";
 
 export function OptimizationModesPage() {
   return (
-    <div className="settings-workspace">
-      <section className="settings-panel">
-        <div className="page-title-row">
-          <div>
-            <h1>Optimization Modes</h1>
-            <p>Mock tradeoff presets for the loaded bracket test model</p>
+    <WorkspaceFrame title="Optimization Modes" subtitle="Mock strategy controls over the slicer workspace" plateVariant="loaded">
+      <div className="workspace-dock workspace-dock--control">
+        <Panel title="Mode profile" meta="Balanced mode selected for bracket-arm-v04">
+          <SegmentControl items={["Balanced", "Surface", "Strength", "Fast"]} active="Balanced" />
+          <DataRow label="Quality target" value="High / 82" />
+          <DataRow label="Strength target" value="High / 76" />
+          <DataRow label="Speed target" value="Medium / 54" />
+          <DataRow label="Material use" value="41g test estimate" />
+        </Panel>
+        <Panel title="Strategy switches" meta="Local mock values">
+          <div className="switch-grid">
+            <span>Low warp <Toggle checked /></span>
+            <span>Clean outer walls <Toggle checked /></span>
+            <span>Minimize supports <Toggle checked /></span>
+            <span>Use feedback lessons <Toggle checked /></span>
           </div>
-        </div>
-        <div className="settings-grid">
-          <SettingsGroup title="Optimization mode profile">
-            <SegmentedTabs tabs={["Balanced", "Surface", "Strength", "Fast"]} active="Balanced" />
-            <ControlRow label="Max detail"><MockToggle checked /></ControlRow>
-            <ControlRow label="Best surface finish"><MockToggle checked /></ControlRow>
-            <ControlRow label="Low waste"><MockToggle /></ControlRow>
-            <ControlRow label="Minimal supports"><MockToggle checked /></ControlRow>
-            <ControlRow label="Low failure risk"><MockToggle checked /></ControlRow>
-          </SettingsGroup>
-          <SettingsGroup title="Mock tradeoff weights">
-            <ControlRow label="Quality"><MockInput value="High / 82" /></ControlRow>
-            <ControlRow label="Speed"><MockInput value="Medium / 54" /></ControlRow>
-            <ControlRow label="Strength"><MockInput value="High / 76" /></ControlRow>
-            <ControlRow label="Material use"><MockInput value="Conservative / 41g" /></ControlRow>
-            <ControlRow label="Estimated time"><MockInput value="3h 18m test estimate" /></ControlRow>
-          </SettingsGroup>
-        </div>
-      </section>
-    </div>
+          <DataRow label="Mock recommendation" value="3 walls, 25% gyroid, brim enabled" />
+          <DataRow label="Estimated print" value="3h 18m" />
+          <Field value="No real AI model used" />
+        </Panel>
+      </div>
+    </WorkspaceFrame>
   );
 }

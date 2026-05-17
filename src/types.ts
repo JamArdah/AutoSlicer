@@ -17,6 +17,7 @@ export type PageDefinition = {
   label: string;
   shortLabel: string;
   panelTitle: string;
+  group: "workflow" | "setup" | "records" | "system";
   icon: LucideIcon;
 };
 
@@ -34,3 +35,8 @@ export type TableColumn = {
 };
 
 export type TableRow = Record<string, string>;
+
+export type WorkflowStep = {
+  label: string;
+  state: "done" | "active" | "next" | "locked";
+};

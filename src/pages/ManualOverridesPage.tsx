@@ -1,29 +1,26 @@
-import { overrideColumns, overrideRows } from "../data/mock";
-import { CompactTable, ControlRow, MockInput, SettingsGroup, ToolButton } from "../components/controls";
 import { Plus, Search } from "lucide-react";
+import { WorkspaceFrame } from "../components/SlicerPlate";
+import { CompactTable, DataRow, LockNote, Panel, ToolbarButton } from "../components/controls";
+import { overrideColumns, overrideRows } from "../data/mock";
 
 export function ManualOverridesPage() {
   return (
-    <div className="table-workspace">
-      <section className="table-panel">
-        <div className="page-title-row">
-          <div>
-            <h1>Manual Overrides</h1>
-            <p>Exact test values the mock AI must not change</p>
-          </div>
-          <div className="button-row">
-            <ToolButton icon={Search} label="Find setting" />
-            <ToolButton icon={Plus} label="Add override" />
-          </div>
+    <WorkspaceFrame title="Manual Overrides" subtitle="Slicer-style exact-value control table" plateVariant="dimmed">
+      <div className="workspace-dock workspace-dock--wide">
+        <div className="panel-action-row">
+          <ToolbarButton icon={Search} label="Find Setting" />
+          <ToolbarButton icon={Plus} label="Add Exact Value" />
         </div>
-        <CompactTable columns={overrideColumns} rows={overrideRows} />
-        <SettingsGroup title="Selected override detail">
-          <ControlRow label="Setting key"><MockInput value="ironing_enabled" /></ControlRow>
-          <ControlRow label="Manual value"><MockInput value="Disabled" /></ControlRow>
-          <ControlRow label="Validation"><MockInput value="Accepted by mock validator" /></ControlRow>
-          <ControlRow label="AI behavior"><MockInput value="Visible but not editable" /></ControlRow>
-        </SettingsGroup>
-      </section>
-    </div>
+        <Panel title="Locked manual values" meta="AI can read these values but cannot change them">
+          <CompactTable columns={overrideColumns} rows={overrideRows} />
+        </Panel>
+        <Panel title="Selected override" meta="Mock validation result">
+          <DataRow label="Setting key" value="ironing_enabled" />
+          <DataRow label="Manual value" value="Disabled" />
+          <DataRow label="Validation" value="Accepted by mock validator" />
+          <LockNote>Future validator blocks impossible values and warns risky ones.</LockNote>
+        </Panel>
+      </div>
+    </WorkspaceFrame>
   );
 }
