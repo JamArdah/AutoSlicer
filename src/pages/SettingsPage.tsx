@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { AlertTriangle, FolderOpen, Lock, RotateCcw } from "lucide-react";
 import { CompactTable, DataRow, LockNote, SelectField, SegmentControl, Toggle } from "../components/controls";
+import { useMockUI } from "../components/MockUI";
 import {
   connectionRows,
   settingsCategories,
@@ -424,14 +425,49 @@ function SettingRow({ label, description, children }: { label: string; descripti
 function MockButton({
   children,
   icon,
-  tone = "default"
+  tone = "default",
+  onClick
 }: {
   children: ReactNode;
   icon?: ReactNode;
   tone?: "default" | "caution" | "danger";
+  onClick?: () => void;
 }) {
+  const { showToast, openModal, confirm } = useMockUI();
+  const label = typeof children === "string" ? children : "Mock action";
+
+  function handleClick() {
+    if (onClick) {
+      onClick();
+      return;
+    }
+
+    if (label.toLowerCase().includes("clear") || label.toLowerCase().includes("reset")) {
+      confirm(label, <p>{label} is a mock confirmation. No app data will be changed permanently.</p>, () =>
+        showToast(`${label} confirmed in mock mode.`, "ok")
+      );
+      return;
+    }
+
+    if (label.toLowerCase().includes("policy")) {
+      openModal({
+        title: "Privacy & AI Data Use Policy",
+        body: (
+          <div className="mock-policy-copy">
+            <p>Phase 1 policy preview: AutoSlicer does not upload models, photos, prompts, settings, API keys, or feedback.</p>
+            <p>MockProvider is active, so no real AI provider receives data. Future cloud analysis will require explicit consent.</p>
+            <p>Text Summary Only will keep model files local and send only a geometry summary when real cloud AI is enabled later.</p>
+          </div>
+        )
+      });
+      return;
+    }
+
+    showToast(`${label} is placeholder-only in Phase 1.`, "info");
+  }
+
   return (
-    <button className={`settings-button settings-button--${tone}`} type="button">
+    <button className={`settings-button settings-button--${tone}`} type="button" onClick={handleClick}>
       {icon}
       <span>{children}</span>
     </button>

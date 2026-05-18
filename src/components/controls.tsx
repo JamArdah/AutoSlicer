@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { Check, ChevronDown, Circle, Lock, SendHorizontal } from "lucide-react";
 import type { SelectOption, StatusTone, TableColumn, TableRow } from "../types";
 
@@ -59,30 +59,105 @@ export function Field({ value, unit }: { value: string; unit?: string }) {
   );
 }
 
-export function SelectField({ value, options }: { value: string; options: SelectOption[] }) {
-  const selected = options.find((option) => option.value === value) ?? options[0];
+export function SelectField({
+  value,
+  options,
+  onChange,
+  disabled = false
+}: {
+  value: string;
+  options: SelectOption[];
+  onChange?: (value: string) => void;
+  disabled?: boolean;
+}) {
+  const [localValue, setLocalValue] = useState(value);
+  const currentValue = onChange ? value : localValue;
+  const selected = options.find((option) => option.value === currentValue) ?? options[0];
+
+  function handleChange(event: ChangeEvent<HTMLSelectElement>) {
+    const nextValue = event.target.value;
+    setLocalValue(nextValue);
+    onChange?.(nextValue);
+  }
 
   return (
-    <div className="field field--select">
+    <label className={`field field--select ${disabled ? "is-disabled" : ""}`}>
       <span>{selected.label}</span>
       <ChevronDown size={14} />
-    </div>
+      <select value={selected.value} disabled={disabled} onChange={handleChange} aria-label={selected.label}>
+        {options.map((option) => (
+          <option value={option.value} key={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
-export function Toggle({ checked = false }: { checked?: boolean }) {
+export function Toggle({
+  checked = false,
+  onChange,
+  disabled = false,
+  label = "Toggle setting"
+}: {
+  checked?: boolean;
+  onChange?: (checked: boolean) => void;
+  disabled?: boolean;
+  label?: string;
+}) {
+  const [localChecked, setLocalChecked] = useState(checked);
+  const isChecked = onChange ? checked : localChecked;
+
+  function handleClick() {
+    if (disabled) {
+      return;
+    }
+
+    const nextChecked = !isChecked;
+    setLocalChecked(nextChecked);
+    onChange?.(nextChecked);
+  }
+
   return (
-    <span className={`toggle ${checked ? "is-checked" : ""}`}>
+    <button
+      className={`toggle ${isChecked ? "is-checked" : ""}`}
+      type="button"
+      role="switch"
+      aria-checked={isChecked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={handleClick}
+    >
       <span />
-    </span>
+    </button>
   );
 }
 
-export function SegmentControl({ items, active }: { items: string[]; active: string }) {
+export function SegmentControl({
+  items,
+  active,
+  onChange
+}: {
+  items: string[];
+  active: string;
+  onChange?: (item: string) => void;
+}) {
+  const [localActive, setLocalActive] = useState(active);
+  const currentActive = onChange ? active : localActive;
+
   return (
     <div className="segment-control">
       {items.map((item) => (
-        <button className={item === active ? "is-active" : ""} type="button" key={item}>
+        <button
+          className={item === currentActive ? "is-active" : ""}
+          type="button"
+          key={item}
+          onClick={() => {
+            setLocalActive(item);
+            onChange?.(item);
+          }}
+        >
           {item}
         </button>
       ))}
@@ -127,15 +202,37 @@ export function ChecklistItem({ label, value, done }: { label: string; value: st
   );
 }
 
-export function PromptBox() {
+export function PromptBox({
+  value,
+  onChange,
+  onSubmit,
+  onAttach,
+  placeholder = "Describe what this print is for..."
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  onSubmit: () => void;
+  onAttach?: () => void;
+  placeholder?: string;
+}) {
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    onSubmit();
+  }
+
   return (
-    <div className="prompt-box">
-      <button type="button">+</button>
-      <span>Describe what this print is for...</span>
-      <button type="button" aria-label="Send mock prompt">
+    <form className="prompt-box" onSubmit={handleSubmit}>
+      <button type="button" aria-label="Add mock attachment" onClick={onAttach}>+</button>
+      <input
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        aria-label="Describe what this print is for"
+      />
+      <button type="submit" aria-label="Send mock prompt" disabled={!value.trim()}>
         <SendHorizontal size={15} />
       </button>
-    </div>
+    </form>
   );
 }
 

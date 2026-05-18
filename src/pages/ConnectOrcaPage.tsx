@@ -1,15 +1,27 @@
 import { FolderSearch, RefreshCw } from "lucide-react";
 import { WorkspaceFrame } from "../components/SlicerPlate";
 import { DataRow, Panel, ToolbarButton } from "../components/controls";
+import { useMockUI } from "../components/MockUI";
 import { connectionRows } from "../data/mock";
 
 export function ConnectOrcaPage() {
+  const { showToast, openModal } = useMockUI();
+
   return (
     <WorkspaceFrame title="Connect Orca" subtitle="Desktop setup panel with mock profile scan data" plateVariant="dimmed">
       <div className="workspace-dock workspace-dock--control">
         <div className="panel-action-row">
-          <ToolbarButton icon={FolderSearch} label="Locate Orca Install" />
-          <ToolbarButton icon={RefreshCw} label="Run Mock Scan" disabled />
+          <ToolbarButton
+            icon={FolderSearch}
+            label="Locate Orca Install"
+            onClick={() =>
+              openModal({
+                title: "Locate Orca Install",
+                body: <p>This is a placeholder path picker. No filesystem scan or Orca interop was performed.</p>
+              })
+            }
+          />
+          <ToolbarButton icon={RefreshCw} label="Run Mock Scan" onClick={() => showToast("Mock scan complete. No Orca files were read.", "ok")} />
         </div>
         <Panel title="Connection status" meta="Reference-only paths, no filesystem writes">
           {connectionRows.map(([label, value]) => (

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, FileText, FolderOpen, Menu, Save, Undo2 } from "lucide-react";
 import { pages } from "../data/mock";
 import type { PageId } from "../types";
+import { useMockUI } from "./MockUI";
 
 const topTabs: Array<{ id: PageId; label: string }> = [
   { id: "new-project", label: "Project" },
@@ -12,6 +13,7 @@ const topTabs: Array<{ id: PageId; label: string }> = [
 export function TopToolbar({ activePage, onNavigate }: { activePage: PageId; onNavigate: (page: PageId) => void }) {
   const activeLabel = pages.find((page) => page.id === activePage)?.label ?? "New Project";
   const [menuOpen, setMenuOpen] = useState(false);
+  const { showToast, openModal } = useMockUI();
   const tabRefs = useRef<Record<PageId, HTMLButtonElement | null>>({
     dashboard: null,
     "new-project": null,
@@ -76,7 +78,37 @@ export function TopToolbar({ activePage, onNavigate }: { activePage: PageId; onN
           >
             <Menu size={23} />
           </button>
-          {menuOpen ? <AppMenu /> : null}
+          {menuOpen ? (
+            <AppMenu
+              onAction={(label) => {
+                setMenuOpen(false);
+                if (label === "New Project") {
+                  onNavigate("new-project");
+                  showToast("New mock project workspace opened.", "ok");
+                  return;
+                }
+                if (label === "Open Project...") {
+                  openModal({
+                    title: "Open Project",
+                    body: <p>File opening is placeholder-only in Phase 1. No local files were read.</p>
+                  });
+                  return;
+                }
+                if (label === "Save Project") {
+                  showToast("Save is disabled because real project persistence is not implemented.", "warn");
+                  return;
+                }
+                if (label === "Quit") {
+                  openModal({
+                    title: "Quit AutoSlicer",
+                    body: <p>This is a mock quit dialog. The desktop quit flow will be wired in a later phase.</p>
+                  });
+                  return;
+                }
+                showToast(`${label} is placeholder-only in Phase 1.`, "info");
+              }}
+            />
+          ) : null}
         </div>
         <div className="project-titlebar__identity">
           <span>
@@ -111,19 +143,19 @@ export function TopToolbar({ activePage, onNavigate }: { activePage: PageId; onN
   );
 }
 
-function AppMenu() {
+function AppMenu({ onAction }: { onAction: (label: string) => void }) {
   return (
     <div className="app-menu" role="menu" aria-label="File menu">
-      <MenuItem icon={<FileText size={16} />} label="New Project" shortcut="Ctrl+N" />
-      <MenuItem icon={<FolderOpen size={16} />} label="Open Project..." shortcut="Ctrl+O" />
-      <MenuItem label="Recent files" submenu />
-      <MenuItem icon={<Save size={16} />} label="Save Project" shortcut="Ctrl+S" disabled />
-      <MenuItem icon={<Save size={16} />} label="Save Project as..." shortcut="Ctrl+Shift+S" />
+      <MenuItem icon={<FileText size={16} />} label="New Project" shortcut="Ctrl+N" onAction={onAction} />
+      <MenuItem icon={<FolderOpen size={16} />} label="Open Project..." shortcut="Ctrl+O" onAction={onAction} />
+      <MenuItem label="Recent files" submenu onAction={onAction} />
+      <MenuItem icon={<Save size={16} />} label="Save Project" shortcut="Ctrl+S" onAction={onAction} disabled />
+      <MenuItem icon={<Save size={16} />} label="Save Project as..." shortcut="Ctrl+Shift+S" onAction={onAction} />
       <MenuDivider />
-      <MenuItem label="Import" submenu />
-      <MenuItem label="Export" submenu />
+      <MenuItem label="Import" submenu onAction={onAction} />
+      <MenuItem label="Export" submenu onAction={onAction} />
       <MenuDivider />
-      <MenuItem icon={<Undo2 size={16} />} label="Quit" />
+      <MenuItem icon={<Undo2 size={16} />} label="Quit" onAction={onAction} />
     </div>
   );
 }
@@ -133,16 +165,24 @@ function MenuItem({
   label,
   shortcut,
   submenu = false,
-  disabled = false
+  disabled = false,
+  onAction
 }: {
   icon?: ReactNode;
   label: string;
   shortcut?: string;
   submenu?: boolean;
   disabled?: boolean;
+  onAction: (label: string) => void;
 }) {
   return (
-    <button className={`app-menu__item ${disabled ? "is-disabled" : ""}`} type="button" role="menuitem" disabled={disabled}>
+    <button
+      className={`app-menu__item ${disabled ? "is-disabled" : ""}`}
+      type="button"
+      role="menuitem"
+      title={disabled ? "Disabled in Phase 1 mock mode" : undefined}
+      onClick={() => onAction(label)}
+    >
       <span className="app-menu__icon">{icon}</span>
       <span className="app-menu__label">{label}</span>
       {shortcut ? <span className="app-menu__shortcut">{shortcut}</span> : null}

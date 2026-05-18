@@ -117,6 +117,39 @@ export const recentProjectGallery = [
   { name: "Untitled.3mf", status: "File is missing", thumbnail: "missing" }
 ];
 
+export const optimizationChanges = [
+  {
+    setting: "Outer wall speed",
+    value: "Slower outer walls",
+    reason: "Keeps visible faces cleaner while the rest of the print can stay efficient."
+  },
+  {
+    setting: "Infill pattern",
+    value: "Balanced gyroid infill",
+    reason: "Spreads strength evenly without making the model overly heavy."
+  },
+  {
+    setting: "Supports",
+    value: "Limited to underside overhangs",
+    reason: "Protects the front face from support marks whenever possible."
+  },
+  {
+    setting: "Bed adhesion",
+    value: "Light brim enabled",
+    reason: "Helps the tall bracket stay planted during the first layers."
+  },
+  {
+    setting: "Travel behavior",
+    value: "Stringing-reduction tuning",
+    reason: "Reduces wispy travel lines on the test functional model."
+  },
+  {
+    setting: "Layer strategy",
+    value: "Balanced detail pass",
+    reason: "Keeps accuracy and print time in a beginner-friendly range."
+  }
+];
+
 export const overrideColumns: TableColumn[] = [
   { key: "setting", label: "Setting", width: "30%" },
   { key: "value", label: "Manual value", width: "22%" },

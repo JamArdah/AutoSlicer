@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { PageId } from "../types";
 import { AIAssistantPanel } from "./AIAssistantPanel";
+import { MockUIProvider } from "./MockUI";
 import { RightToolRail } from "./RightToolRail";
 import { TopToolbar } from "./TopToolbar";
 import { WorkflowBar } from "./WorkflowBar";
@@ -17,16 +18,18 @@ export function DesktopShell({
   const fullWorkspacePage = activePage === "settings" || activePage === "history";
 
   return (
-    <div className="desktop-shell">
-      <TopToolbar activePage={activePage} onNavigate={onNavigate} />
-      <div className="app-workbench">
-        <AIAssistantPanel />
-        <main className={`slicer-workspace ${fullWorkspacePage ? "slicer-workspace--fullpage" : ""}`}>
-          {children}
-          {!fullWorkspacePage ? <RightToolRail /> : null}
-        </main>
-        <WorkflowBar />
+    <MockUIProvider>
+      <div className="desktop-shell">
+        <TopToolbar activePage={activePage} onNavigate={onNavigate} />
+        <div className="app-workbench">
+          <AIAssistantPanel />
+          <main className={`slicer-workspace ${fullWorkspacePage ? "slicer-workspace--fullpage" : ""}`}>
+            {children}
+            {!fullWorkspacePage ? <RightToolRail /> : null}
+          </main>
+          <WorkflowBar />
+        </div>
       </div>
-    </div>
+    </MockUIProvider>
   );
 }
