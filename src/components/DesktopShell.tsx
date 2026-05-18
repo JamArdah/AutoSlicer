@@ -14,14 +14,16 @@ export function DesktopShell({
   onNavigate: (page: PageId) => void;
   children: ReactNode;
 }) {
+  const fullWorkspacePage = activePage === "settings" || activePage === "history";
+
   return (
     <div className="desktop-shell">
       <TopToolbar activePage={activePage} onNavigate={onNavigate} />
       <div className="app-workbench">
-        <AIAssistantPanel activePage={activePage} onNavigate={onNavigate} />
-        <main className="slicer-workspace">
+        <AIAssistantPanel />
+        <main className={`slicer-workspace ${fullWorkspacePage ? "slicer-workspace--fullpage" : ""}`}>
           {children}
-          <RightToolRail />
+          {!fullWorkspacePage ? <RightToolRail /> : null}
         </main>
         <WorkflowBar />
       </div>

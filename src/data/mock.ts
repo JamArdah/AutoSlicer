@@ -1,12 +1,9 @@
 import {
-  Archive,
   Bot,
   BrainCircuit,
   ClipboardCheck,
-  Cog,
   Download,
   FileClock,
-  FolderOpen,
   Home,
   KeyRound,
   Lock,
@@ -20,6 +17,7 @@ import {
   Sparkles,
   Upload
 } from "lucide-react";
+import { PlaceOnFaceIcon } from "../components/PlaceOnFaceIcon";
 import type { PageDefinition, SelectOption, TableColumn, TableRow, WorkflowStep } from "../types";
 
 export const pages: PageDefinition[] = [
@@ -53,12 +51,9 @@ export const workflowSteps: WorkflowStep[] = [
 
 export const rightTools = [
   { label: "Move", icon: Move3D },
-  { label: "Rotate", icon: RotateCcw },
   { label: "Scale", icon: Scale3D },
-  { label: "Lay Flat", icon: Archive },
-  { label: "Center", icon: Cog },
-  { label: "Reset", icon: RotateCcw },
-  { label: "View", icon: FolderOpen }
+  { label: "Rotate", icon: RotateCcw },
+  { label: "Place on Face", icon: PlaceOnFaceIcon }
 ];
 
 export const printerOptions: SelectOption[] = [
@@ -107,6 +102,19 @@ export const recentProjects = [
   { name: "gearbox-cover-petg.3mf", date: "2026-05-14 09:18", material: "PETG Black", state: "Good print logged" },
   { name: "miniature-base-012.3mf", date: "2026-05-11 21:06", material: "Matte PLA Gray", state: "Needs support review" },
   { name: "router-fixture-v2.3mf", date: "2026-05-08 15:27", material: "PETG-CF", state: "Draft optimization" }
+];
+
+export const recentProjectGallery = [
+  { name: "bracket-arm-v04.3mf", status: "2026-05-16 18:42", thumbnail: "plate" },
+  { name: "gearbox-cover-petg.3mf", status: "2026-05-14 09:18", thumbnail: "case" },
+  { name: "miniature-base-012.3mf", status: "File is missing", thumbnail: "missing" },
+  { name: "router-fixture-v2.3mf", status: "2026-05-08 15:27", thumbnail: "parts" },
+  { name: "fan-duct-revision.3mf", status: "File is missing", thumbnail: "missing" },
+  { name: "camera-mount-angle.3mf", status: "2026-04-30 11:04", thumbnail: "bracket" },
+  { name: "drawer-bin-grid.3mf", status: "2026-04-26 20:11", thumbnail: "bin" },
+  { name: "desk-hook-v03.3mf", status: "File is missing", thumbnail: "missing" },
+  { name: "nozzle-caddy-test.3mf", status: "2026-04-19 08:36", thumbnail: "caddy" },
+  { name: "Untitled.3mf", status: "File is missing", thumbnail: "missing" }
 ];
 
 export const overrideColumns: TableColumn[] = [
@@ -176,6 +184,167 @@ export const connectionRows = [
   ["Filament presets", "12 material presets"],
   ["Process presets", "8 process presets"],
   ["Last scan", "2026-05-17 14:32 test scan"]
+];
+
+export const settingsCategories = [
+  { id: "general", label: "General" },
+  { id: "appearance", label: "Appearance" },
+  { id: "orca", label: "OrcaSlicer Connection" },
+  { id: "ai-routing", label: "AI & Model Routing" },
+  { id: "credits", label: "Credits & Usage" },
+  { id: "privacy-data", label: "Privacy & AI Data Use" },
+  { id: "manual-overrides", label: "Manual Overrides" },
+  { id: "optimization-defaults", label: "Optimization Defaults" },
+  { id: "history-feedback", label: "History & Feedback" },
+  { id: "advanced", label: "Advanced / Developer" }
+] as const;
+
+export const settingsSelectOptions = {
+  startupPage: [
+    { label: "Dashboard", value: "dashboard" },
+    { label: "New Project", value: "new-project" },
+    { label: "Last project", value: "last-project" }
+  ],
+  theme: [
+    { label: "Dark", value: "dark" },
+    { label: "Orca-style dark", value: "orca-dark" },
+    { label: "System", value: "system" }
+  ],
+  density: [
+    { label: "Comfortable", value: "comfortable" },
+    { label: "Compact", value: "compact" },
+    { label: "Dense", value: "dense" }
+  ],
+  accent: [
+    { label: "AutoSlicer teal", value: "teal" },
+    { label: "Cyan", value: "cyan" },
+    { label: "Purple", value: "purple" },
+    { label: "Blue", value: "blue" }
+  ],
+  aiMode: [
+    { label: "MockProvider", value: "mock" },
+    { label: "Managed Cloud AI placeholder", value: "managed" },
+    { label: "Bring Your Own API Key placeholder", value: "byok" },
+    { label: "Future Local Model placeholder", value: "local" }
+  ],
+  plan: [
+    { label: "Free Trial", value: "trial" },
+    { label: "Basic", value: "basic" },
+    { label: "Pro", value: "pro" },
+    { label: "Max", value: "max" }
+  ],
+  creditWarning: [
+    { label: "Warn above 500 credits", value: "500" },
+    { label: "Warn above 1,000 credits", value: "1000" },
+    { label: "Warn above 2,500 credits", value: "2500" },
+    { label: "Always warn", value: "always" }
+  ],
+  modelAnalysis: [
+    { label: "Full Model AI Analysis - Best Results", value: "full" },
+    { label: "Text Summary Only - More Private", value: "summary" }
+  ],
+  optimizationDepth: [
+    { label: "Standard", value: "standard" },
+    { label: "Deep Pass", value: "deep" },
+    { label: "Ask every time", value: "ask" }
+  ],
+  orientation: [
+    { label: "Keep user orientation", value: "keep" },
+    { label: "Let AI choose", value: "ai" },
+    { label: "Ask every time", value: "ask" }
+  ],
+  support: [
+    { label: "Supports allowed", value: "allowed" },
+    { label: "Avoid supports", value: "avoid" },
+    { label: "Ask every time", value: "ask" }
+  ],
+  conflict: [
+    { label: "Ask me", value: "ask" },
+    { label: "Use balanced priority", value: "balanced" },
+    { label: "Favor reliability", value: "reliability" }
+  ],
+  feedbackPrivacy: [
+    { label: "Local only", value: "local" },
+    { label: "Ask every time", value: "ask" },
+    { label: "Share anonymous AI logic errors", value: "logic" }
+  ]
+};
+
+export const settingsProfileStats = [
+  ["Printers", "4"],
+  ["Filaments", "12"],
+  ["Process profiles", "8"],
+  ["Bed plates", "3"]
+];
+
+export const settingsRoutingGroups = [
+  {
+    title: "Standard Optimization",
+    rows: [
+      ["Intake model", "GPT-5 mini"],
+      ["Strategy model", "GPT-5.4 mini"],
+      ["Setting Value model", "GPT-5 mini"],
+      ["Report model", "GPT-5 mini"],
+      ["Feedback model", "GPT-5 mini"]
+    ]
+  },
+  {
+    title: "Deep Pass",
+    rows: [
+      ["Intake model", "GPT-5 mini"],
+      ["Strategy model", "GPT-5.4 mini or GPT-5.4"],
+      ["Setting Value model", "GPT-5 mini or GPT-5.4 mini"]
+    ]
+  },
+  {
+    title: "Max Plan / Premium Deep Pass",
+    rows: [
+      ["Strategy model", "GPT-5.5"],
+      ["High-impact setting model", "GPT-5.5"],
+      ["Routine setting model", "GPT-5 mini or GPT-5.4 mini"]
+    ]
+  }
+];
+
+export const settingsCreditUsageColumns: TableColumn[] = [
+  { key: "action", label: "Action", width: "34%" },
+  { key: "mode", label: "Mode", width: "24%" },
+  { key: "credits", label: "Estimated credits", width: "22%" },
+  { key: "date", label: "Date", width: "20%" }
+];
+
+export const settingsCreditUsageRows: TableRow[] = [
+  { action: "Bracket prep", mode: "Standard", credits: "42", date: "2026-05-16" },
+  { action: "Miniature review", mode: "Deep mock", credits: "110", date: "2026-05-12" },
+  { action: "PETG fit check", mode: "Standard", credits: "36", date: "2026-05-10" }
+];
+
+export const settingsManualOverrideColumns: TableColumn[] = [
+  { key: "setting", label: "Setting", width: "28%" },
+  { key: "value", label: "Value", width: "20%" },
+  { key: "status", label: "Status", width: "20%" },
+  { key: "permission", label: "AI Permission", width: "32%" }
+];
+
+export const settingsManualOverrideRows: TableRow[] = [
+  { setting: "Ironing", value: "Disabled", status: "Locked", permission: "AI cannot change" },
+  { setting: "Infill Density", value: "25%", status: "Locked", permission: "AI cannot change" }
+];
+
+export const settingsOptimizationGoals = [
+  "Max Detail",
+  "Low Waste",
+  "Max Strength",
+  "Fast Print",
+  "Minimal Supports",
+  "Best Surface Finish",
+  "Dimensional Accuracy",
+  "Low Failure Risk"
+];
+
+export const settingsPrivacyStatus = [
+  ["Agreed", "Yes"],
+  ["Date", "2026-05-17 mock"]
 ];
 
 export const keyRoundIcon = KeyRound;

@@ -1,26 +1,32 @@
-import { WorkspaceFrame } from "../components/SlicerPlate";
-import { CompactTable, Panel } from "../components/controls";
-import { historyColumns, historyRows, recentProjects } from "../data/mock";
+import { recentProjectGallery } from "../data/mock";
 
 export function HistoryPage() {
   return (
-    <WorkspaceFrame title="History" subtitle="Compact local mock records" plateVariant="dimmed">
-      <div className="workspace-dock workspace-dock--wide">
-        <Panel title="Recent sessions" meta="Desktop list instead of dashboard metrics">
-          <div className="history-strip">
-            {recentProjects.slice(0, 3).map((project) => (
-              <div className="history-card" key={project.name}>
-                <span />
-                <strong>{project.name}</strong>
-                <small>{project.material} / {project.state}</small>
-              </div>
-            ))}
-          </div>
-        </Panel>
-        <Panel title="Optimization records" meta="Local mock rows">
-          <CompactTable columns={historyColumns} rows={historyRows} />
-        </Panel>
+    <section className="recent-projects-page" aria-label="Recent projects">
+      <header className="recent-projects-page__header">
+        <h2>Recent projects</h2>
+        <button type="button">Clear all</button>
+      </header>
+      <div className="recent-projects-grid">
+        {recentProjectGallery.map((project) => (
+          <article className="recent-project-card" key={project.name}>
+            <div className={`recent-project-card__thumb recent-project-card__thumb--${project.thumbnail}`}>
+              {project.thumbnail === "missing" ? (
+                <div className="missing-project-mark" aria-hidden="true">
+                  <span />
+                  <span />
+                  <span />
+                  <i />
+                </div>
+              ) : (
+                <div className="mock-model-preview" aria-hidden="true" />
+              )}
+            </div>
+            <h3>{project.name}</h3>
+            <p>{project.status}</p>
+          </article>
+        ))}
       </div>
-    </WorkspaceFrame>
+    </section>
   );
 }

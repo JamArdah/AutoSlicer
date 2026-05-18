@@ -1,36 +1,490 @@
-import { WorkspaceFrame } from "../components/SlicerPlate";
-import { DataRow, Panel, SelectField, Toggle } from "../components/controls";
-import { settingsRows } from "../data/mock";
+import { useState, type ReactNode } from "react";
+import { AlertTriangle, FolderOpen, Lock, RotateCcw } from "lucide-react";
+import { CompactTable, DataRow, LockNote, SelectField, SegmentControl, Toggle } from "../components/controls";
+import {
+  connectionRows,
+  settingsCategories,
+  settingsCreditUsageColumns,
+  settingsCreditUsageRows,
+  settingsManualOverrideColumns,
+  settingsManualOverrideRows,
+  settingsOptimizationGoals,
+  settingsPrivacyStatus,
+  settingsProfileStats,
+  settingsRoutingGroups,
+  settingsSelectOptions
+} from "../data/mock";
+
+type SettingsSectionId = (typeof settingsCategories)[number]["id"];
 
 export function SettingsPage() {
+  const [activeSection, setActiveSection] = useState<SettingsSectionId>("general");
+  const activeCategory = settingsCategories.find((category) => category.id === activeSection) ?? settingsCategories[0];
+
   return (
-    <WorkspaceFrame title="Settings" subtitle="Dense desktop preferences surface" plateVariant="dimmed">
-      <div className="settings-window">
-        <nav className="settings-window__nav" aria-label="Settings categories">
-          <button className="is-active" type="button">General</button>
-          <button type="button">Profiles</button>
-          <button type="button">AI Routing</button>
-          <button type="button">Privacy</button>
-          <button type="button">Advanced</button>
+    <section className="settings-workspace" aria-label="Settings workspace">
+      <header className="settings-workspace__header">
+        <h2>Settings</h2>
+        <p>Configure AutoSlicer behavior, privacy, AI mode, and advanced options.</p>
+      </header>
+      <div className="settings-page">
+        <nav className="settings-page__nav" aria-label="Settings categories">
+          {settingsCategories.map((category) => (
+            <button
+              className={category.id === activeSection ? "is-active" : ""}
+              type="button"
+              key={category.id}
+              onClick={() => setActiveSection(category.id)}
+            >
+              {category.label}
+            </button>
+          ))}
         </nav>
-        <div className="settings-window__content">
-          <Panel title="General settings" meta="Mock preferences">
-            {settingsRows.map(([label, value]) => (
-              <DataRow label={label} value={value} key={label} />
-            ))}
-            <DataRow label="Camera control" value="Orbit around selected model" />
-            <SelectField value="dark" options={[{ label: "AutoSlicer dark workspace", value: "dark" }]} />
-          </Panel>
-          <Panel title="Startup and safety" meta="Desktop app behavior">
-            <div className="switch-grid">
-              <span>Restore last workspace <Toggle checked /></span>
-              <span>Show setup on first run <Toggle checked /></span>
-              <span>Warn before export <Toggle checked /></span>
-              <span>Allow direct printer send <Toggle /></span>
-            </div>
-          </Panel>
+        <div className="settings-page__content" aria-live="polite">
+          <header className="settings-section-heading">
+            <h3>{activeCategory.label}</h3>
+          </header>
+          {renderSection(activeSection)}
         </div>
       </div>
-    </WorkspaceFrame>
+    </section>
+  );
+}
+
+function renderSection(section: SettingsSectionId) {
+  switch (section) {
+    case "appearance":
+      return <AppearanceSettings />;
+    case "orca":
+      return <OrcaConnectionSettings />;
+    case "ai-routing":
+      return <AIRoutingSettings />;
+    case "credits":
+      return <CreditsSettings />;
+    case "privacy-data":
+      return <PrivacySettings />;
+    case "manual-overrides":
+      return <ManualOverrideSettings />;
+    case "optimization-defaults":
+      return <OptimizationDefaultSettings />;
+    case "history-feedback":
+      return <HistoryFeedbackSettings />;
+    case "advanced":
+      return <AdvancedSettings />;
+    case "general":
+    default:
+      return <GeneralSettings />;
+  }
+}
+
+function GeneralSettings() {
+  return (
+    <>
+      <SettingsCard title="Startup and projects">
+        <SettingRow label="Default startup page" description="Choose what AutoSlicer opens first.">
+          <SelectField value="new-project" options={settingsSelectOptions.startupPage} />
+        </SettingRow>
+        <SettingRow label="Default project save location" description="Mock folder used for generated project files.">
+          <InlineAction value="%USERPROFILE%\\Documents\\AutoSlicer Projects" label="Change Folder" icon={<FolderOpen size={14} />} />
+        </SettingRow>
+        <SettingRow label="Show beginner tips" description="Keep short guidance visible while learning the app.">
+          <Toggle checked />
+        </SettingRow>
+        <SettingRow label="Show advanced features" description="Reveal advanced controls outside the main workspace.">
+          <Toggle />
+        </SettingRow>
+      </SettingsCard>
+      <SettingsCard title="Safety confirmations">
+        <SettingRow label="Confirm before replacing a model" description="Ask before the current model is swapped.">
+          <Toggle checked />
+        </SettingRow>
+        <SettingRow label="Confirm before clearing project" description="Ask before removing current project setup.">
+          <Toggle checked />
+        </SettingRow>
+        <SettingRow label="Reset app walkthrough" description="Show first-run guidance again.">
+          <MockButton icon={<RotateCcw size={14} />}>Reset walkthrough</MockButton>
+        </SettingRow>
+      </SettingsCard>
+    </>
+  );
+}
+
+function AppearanceSettings() {
+  return (
+    <>
+      <SettingsCard title="Theme">
+        <SettingRow label="Theme" description="Default stays close to the current Orca-style dark workspace.">
+          <SelectField value="orca-dark" options={settingsSelectOptions.theme} />
+        </SettingRow>
+        <SettingRow label="UI density" description="Controls how tightly settings rows are spaced.">
+          <SelectField value="compact" options={settingsSelectOptions.density} />
+        </SettingRow>
+        <SettingRow label="Accent color" description="Applies to active states and simple highlights.">
+          <SelectField value="teal" options={settingsSelectOptions.accent} />
+        </SettingRow>
+      </SettingsCard>
+      <SettingsCard title="Workspace display">
+        <SettingRow label="Keep AI panel darker than workspace" description="Preserves the current AI/sidebar contrast.">
+          <Toggle checked />
+        </SettingRow>
+        <SettingRow label="Reduce motion" description="Minimize nonessential animations.">
+          <Toggle />
+        </SettingRow>
+        <SettingRow label="Show grid background in workspace" description="Display the slicer-style work area grid.">
+          <Toggle checked />
+        </SettingRow>
+        <SettingRow label="Reset appearance settings" description="Restore the default dark desktop theme.">
+          <MockButton>Reset appearance</MockButton>
+        </SettingRow>
+      </SettingsCard>
+    </>
+  );
+}
+
+function OrcaConnectionSettings() {
+  return (
+    <>
+      <SettingsCard title="OrcaSlicer paths">
+        <SettingRow label="OrcaSlicer application path" description="Mock executable location for future launch behavior.">
+          <InlineAction value={connectionRows[0][1]} label="Change App Path" />
+        </SettingRow>
+        <SettingRow label="OrcaSlicer config folder" description="Mock folder that will be scanned in a later phase.">
+          <InlineAction value={connectionRows[1][1]} label="Change Config Folder" />
+        </SettingRow>
+        <SettingRow label="Last profile scan" description="Current value is placeholder scan metadata.">
+          <ReadonlyValue>{connectionRows[5][1]}</ReadonlyValue>
+        </SettingRow>
+      </SettingsCard>
+      <SettingsCard title="Profile scan">
+        <StatGrid items={settingsProfileStats} />
+        <SettingRow label="Rescan Orca profiles" description="Placeholder action only.">
+          <MockButton>Rescan profiles</MockButton>
+        </SettingRow>
+        <SettingRow label="Open OrcaSlicer after generating 3MF" description="Future convenience action after export.">
+          <Toggle checked />
+        </SettingRow>
+        <LockNote>AutoSlicer reads Orca profiles but does not overwrite your original OrcaSlicer profiles.</LockNote>
+      </SettingsCard>
+    </>
+  );
+}
+
+function AIRoutingSettings() {
+  return (
+    <>
+      <SettingsCard title="AI mode">
+        <SettingRow label="AI mode" description="MVP uses local mock recommendations only.">
+          <SelectField value="mock" options={settingsSelectOptions.aiMode} />
+        </SettingRow>
+        <SettingsNote tone="ai">MockProvider is active. No real API calls are made.</SettingsNote>
+      </SettingsCard>
+      <SettingsCard title="Model routing placeholders">
+        <div className="settings-routing-grid">
+          {settingsRoutingGroups.map((group) => (
+            <div className="settings-routing-group" key={group.title}>
+              <h4>{group.title}</h4>
+              {group.rows.map(([label, value]) => (
+                <DataRow label={label} value={value} key={`${group.title}-${label}`} />
+              ))}
+            </div>
+          ))}
+        </div>
+      </SettingsCard>
+      <SettingsCard title="Confirmations and API keys">
+        <SettingRow label="Require confirmation before Deep Pass" description="Warn before higher-effort optimization.">
+          <Toggle checked />
+        </SettingRow>
+        <SettingRow label="Require confirmation before Premium Deep Pass" description="Warn before premium placeholder routing.">
+          <Toggle checked />
+        </SettingRow>
+        <SettingRow label="Require confirmation before photo analysis" description="Photo analysis is disabled unless confirmed later.">
+          <Toggle checked />
+        </SettingRow>
+        <SettingRow label="Require confirmation before full model cloud analysis" description="Cloud model analysis is not active in MVP.">
+          <Toggle checked />
+        </SettingRow>
+        <DisabledField title="Bring Your Own API Key" value="Secure API key storage is not implemented in MVP. Keys are not saved." />
+      </SettingsCard>
+    </>
+  );
+}
+
+function CreditsSettings() {
+  return (
+    <>
+      <SettingsCard title="Credits">
+        <SettingRow label="Current mode" description="No real billing provider is connected.">
+          <ReadonlyValue>Mock credits only</ReadonlyValue>
+        </SettingRow>
+        <SettingRow label="Mock credit balance" description="Placeholder balance used for UI testing.">
+          <ReadonlyValue>10,000 AutoSlicer Credits</ReadonlyValue>
+        </SettingRow>
+        <SettingRow label="Monthly plan placeholder" description="Plans are not active subscriptions.">
+          <SelectField value="pro" options={settingsSelectOptions.plan} />
+        </SettingRow>
+        <SettingsNote>AutoSlicer Credits are placeholders in the MVP. No real billing is active.</SettingsNote>
+      </SettingsCard>
+      <SettingsCard title="Usage controls">
+        <SettingRow label="Estimated credit warning threshold" description="Show a warning above this mock estimate.">
+          <SelectField value="1000" options={settingsSelectOptions.creditWarning} />
+        </SettingRow>
+        <SettingRow label="Show advanced token details" description="Expose future token estimates in reports.">
+          <Toggle />
+        </SettingRow>
+        <SettingRow label="Require confirmation before high-cost actions" description="Ask before expensive placeholder actions.">
+          <Toggle checked />
+        </SettingRow>
+        <CompactTable columns={settingsCreditUsageColumns} rows={settingsCreditUsageRows} />
+      </SettingsCard>
+    </>
+  );
+}
+
+function PrivacySettings() {
+  return (
+    <>
+      <SettingsCard title="AI data use">
+        <SettingRow label="Model Analysis Mode" description="Controls what may be sent when real cloud AI is enabled later.">
+          <SelectField value="full" options={settingsSelectOptions.modelAnalysis} />
+        </SettingRow>
+        <SettingsNote>Text Summary Only keeps the full model file local and sends only a geometry summary when real cloud AI is enabled.</SettingsNote>
+        <SettingRow label="Analyze uploaded feedback photos with AI" description="Optional future photo analysis. Off by default.">
+          <Toggle />
+        </SettingRow>
+        <SettingRow label="Share anonymous AI logic errors" description="Future diagnostic sharing. Off by default.">
+          <Toggle />
+        </SettingRow>
+        <SettingRow label="Share anonymous feedback to improve AutoSlicer" description="Future opt-in feedback sharing. Off by default.">
+          <Toggle />
+        </SettingRow>
+        <SettingRow label="Local-only feedback learning" description="Keep feedback learning on this device.">
+          <Toggle checked />
+        </SettingRow>
+      </SettingsCard>
+      <SettingsCard title="Agreement">
+        {settingsPrivacyStatus.map(([label, value]) => (
+          <DataRow label={label} value={value} key={label} />
+        ))}
+        <SettingRow label="Privacy & AI Data Use Policy" description="Review the current policy placeholder.">
+          <MockButton>Review policy</MockButton>
+        </SettingRow>
+      </SettingsCard>
+    </>
+  );
+}
+
+function ManualOverrideSettings() {
+  return (
+    <>
+      <SettingsCard title="Manual Overrides">
+        <SettingRow label="Manual Overrides enabled" description="Allow exact user-entered values to override AI recommendations.">
+          <Toggle checked />
+        </SettingRow>
+        <SettingRow label="Require value when locking a setting" description="Safety rule: locked settings need an exact value.">
+          <ReadonlyValue locked>Locked on</ReadonlyValue>
+        </SettingRow>
+        <SettingRow label="Validate override values before saving" description="Use future registry validation before saving values.">
+          <Toggle checked />
+        </SettingRow>
+        <SettingRow label="Warn on risky values" description="Show warnings for possible but risky settings.">
+          <Toggle checked />
+        </SettingRow>
+        <SettingRow label="Block impossible values" description="Prevent values outside future hard limits.">
+          <Toggle checked />
+        </SettingRow>
+      </SettingsCard>
+      <SettingsCard title="Current manual overrides">
+        <CompactTable columns={settingsManualOverrideColumns} rows={settingsManualOverrideRows} />
+        <SettingRow label="Manage Manual Overrides" description="Opens the dedicated override screen later.">
+          <MockButton>Manage Manual Overrides</MockButton>
+        </SettingRow>
+      </SettingsCard>
+    </>
+  );
+}
+
+function OptimizationDefaultSettings() {
+  return (
+    <>
+      <SettingsCard title="Default goals">
+        <div className="settings-toggle-grid">
+          {settingsOptimizationGoals.map((goal, index) => (
+            <span key={goal}>
+              {goal}
+              <Toggle checked={index === 1 || index === 2 || index === 7} />
+            </span>
+          ))}
+        </div>
+      </SettingsCard>
+      <SettingsCard title="Default choices">
+        <SettingRow label="Default optimization depth" description="Controls the normal amount of AI effort.">
+          <SelectField value="standard" options={settingsSelectOptions.optimizationDepth} />
+        </SettingRow>
+        <SettingRow label="Default orientation behavior" description="Controls whether AI may change model orientation.">
+          <SelectField value="ask" options={settingsSelectOptions.orientation} />
+        </SettingRow>
+        <SettingRow label="Default support behavior" description="Controls how support decisions start.">
+          <SelectField value="ask" options={settingsSelectOptions.support} />
+        </SettingRow>
+        <SettingRow label="Conflict behavior" description="Controls how competing goals are handled.">
+          <SelectField value="balanced" options={settingsSelectOptions.conflict} />
+        </SettingRow>
+      </SettingsCard>
+    </>
+  );
+}
+
+function HistoryFeedbackSettings() {
+  return (
+    <>
+      <SettingsCard title="History">
+        <SettingRow label="Save generated projects to History" description="Keep local project records visible in History.">
+          <Toggle checked />
+        </SettingRow>
+        <SettingRow label="Save optimization reports" description="Store future generated reports locally.">
+          <Toggle checked />
+        </SettingRow>
+        <SettingRow label="Save setting decision logs" description="Keep future AI setting rationale for review.">
+          <Toggle />
+        </SettingRow>
+        <SettingRow label="Save local learned preferences" description="Keep lessons learned from local feedback.">
+          <Toggle checked />
+        </SettingRow>
+      </SettingsCard>
+      <SettingsCard title="Feedback">
+        <SettingRow label="Ask for feedback after opening generated 3MF" description="Prompt for print results after export.">
+          <Toggle checked />
+        </SettingRow>
+        <SettingRow label="Default feedback privacy" description="Choose how feedback should be handled later.">
+          <SelectField value="local" options={settingsSelectOptions.feedbackPrivacy} />
+        </SettingRow>
+        <div className="settings-action-row">
+          <MockButton tone="caution">Clear local history</MockButton>
+          <MockButton>Export history</MockButton>
+          <MockButton tone="caution">Clear learned preferences</MockButton>
+        </div>
+      </SettingsCard>
+    </>
+  );
+}
+
+function AdvancedSettings() {
+  return (
+    <>
+      <SettingsCard title="Advanced / Developer">
+        <SettingsNote tone="warn">Advanced settings are for development and debugging. Most users should not need these.</SettingsNote>
+        <SettingRow label="Enable developer diagnostics" description="Show internal diagnostic placeholders.">
+          <Toggle />
+        </SettingRow>
+        <SettingRow label="Show mock provider responses" description="Display raw MockProvider response previews.">
+          <Toggle />
+        </SettingRow>
+        <SettingRow label="Show setting decision JSON" description="Display future structured recommendation JSON.">
+          <Toggle />
+        </SettingRow>
+        <SettingRow label="Show registry validation details" description="Future registry validation output.">
+          <Toggle />
+        </SettingRow>
+        <SettingRow label="Enable experimental 3MF generator" description="Placeholder only. No real generation is active.">
+          <Toggle />
+        </SettingRow>
+        <DisabledField title="Enable full model upload path" value="Disabled placeholder. Cloud uploads are not implemented." />
+      </SettingsCard>
+      <SettingsCard title="Debug actions">
+        <div className="settings-action-row">
+          <MockButton tone="danger">Reset all app data</MockButton>
+          <MockButton>Export debug bundle</MockButton>
+        </div>
+      </SettingsCard>
+    </>
+  );
+}
+
+function SettingsCard({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="settings-card">
+      <h4>{title}</h4>
+      <div className="settings-card__body">{children}</div>
+    </section>
+  );
+}
+
+function SettingRow({ label, description, children }: { label: string; description: string; children: ReactNode }) {
+  return (
+    <div className="setting-row">
+      <div>
+        <strong>{label}</strong>
+        <span>{description}</span>
+      </div>
+      <div className="setting-row__control">{children}</div>
+    </div>
+  );
+}
+
+function MockButton({
+  children,
+  icon,
+  tone = "default"
+}: {
+  children: ReactNode;
+  icon?: ReactNode;
+  tone?: "default" | "caution" | "danger";
+}) {
+  return (
+    <button className={`settings-button settings-button--${tone}`} type="button">
+      {icon}
+      <span>{children}</span>
+    </button>
+  );
+}
+
+function InlineAction({ value, label, icon }: { value: string; label: string; icon?: ReactNode }) {
+  return (
+    <div className="settings-inline-action">
+      <span>{value}</span>
+      <MockButton icon={icon}>{label}</MockButton>
+    </div>
+  );
+}
+
+function ReadonlyValue({ children, locked = false }: { children: ReactNode; locked?: boolean }) {
+  return (
+    <span className="settings-readonly-value">
+      {locked ? <Lock size={13} /> : null}
+      {children}
+    </span>
+  );
+}
+
+function DisabledField({ title, value }: { title: string; value: string }) {
+  return (
+    <div className="settings-disabled-field" aria-disabled="true">
+      <strong>{title}</strong>
+      <span>{value}</span>
+    </div>
+  );
+}
+
+function SettingsNote({ children, tone = "default" }: { children: ReactNode; tone?: "default" | "warn" | "ai" }) {
+  const Icon = tone === "warn" ? AlertTriangle : null;
+
+  return (
+    <div className={`settings-note settings-note--${tone}`}>
+      {Icon ? <Icon size={14} /> : null}
+      <span>{children}</span>
+    </div>
+  );
+}
+
+function StatGrid({ items }: { items: string[][] }) {
+  return (
+    <div className="settings-stat-grid">
+      {items.map(([label, value]) => (
+        <div key={label}>
+          <strong>{value}</strong>
+          <span>{label}</span>
+        </div>
+      ))}
+    </div>
   );
 }
