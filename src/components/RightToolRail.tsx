@@ -3,7 +3,7 @@ import { rightTools } from "../data/mock";
 import { useMockUI } from "./MockUI";
 
 export function RightToolRail() {
-  const [activeTool, setActiveTool] = useState("Move");
+  const [activeTool, setActiveTool] = useState<string | null>("Move");
   const { showToast } = useMockUI();
 
   return (
@@ -20,8 +20,18 @@ export function RightToolRail() {
               aria-label={`${tool.label} mock tool`}
               aria-pressed={activeTool === tool.label}
               onClick={() => {
-                setActiveTool(tool.label);
-                showToast(`${tool.label} tool selected. Viewer transforms are mock-only.`, "info");
+                setActiveTool((current) => {
+                  const nextTool = current === tool.label ? null : tool.label;
+
+                  showToast(
+                    nextTool
+                      ? `${tool.label} tool selected. Viewer transforms are mock-only.`
+                      : `${tool.label} tool cleared. No viewer tool is selected.`,
+                    "info"
+                  );
+
+                  return nextTool;
+                });
               }}
             >
               <Icon size={25} strokeWidth={1.8} />

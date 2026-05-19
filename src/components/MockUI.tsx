@@ -29,6 +29,7 @@ type OptimizationChange = {
 
 type OptimizationOverlayState = {
   items: OptimizationChange[];
+  onComplete?: () => void;
 };
 
 type MockUIContextValue = {
@@ -36,7 +37,7 @@ type MockUIContextValue = {
   openModal: (modal: { title: string; body: ReactNode; actions?: ModalAction[] }) => void;
   closeModal: () => void;
   confirm: (title: string, body: ReactNode, onConfirm?: () => void) => void;
-  showOptimizationComplete: (items: OptimizationChange[]) => void;
+  showOptimizationComplete: (items: OptimizationChange[], onComplete?: () => void) => void;
 };
 
 const MockUIContext = createContext<MockUIContextValue | null>(null);
@@ -86,8 +87,8 @@ export function MockUIProvider({ children }: { children: ReactNode }) {
     });
   }
 
-  function showOptimizationComplete(items: OptimizationChange[]) {
-    setOptimizationOverlay({ items });
+  function showOptimizationComplete(items: OptimizationChange[], onComplete?: () => void) {
+    setOptimizationOverlay({ items, onComplete });
   }
 
   const value = useMemo(
@@ -110,8 +111,9 @@ export function MockUIProvider({ children }: { children: ReactNode }) {
         <OptimizationCompleteOverlay
           items={optimizationOverlay.items}
           onClose={() => setOptimizationOverlay(null)}
-          onComplete={() => {
-            showToast("Open in Orca is still a mock handoff in Phase 1.", "info");
+          onComplete={(message) => {
+            showToast(message, "info");
+            optimizationOverlay.onComplete?.();
             setOptimizationOverlay(null);
           }}
         />
@@ -178,26 +180,34 @@ function OptimizationCompleteOverlay({
 }: {
   items: OptimizationChange[];
   onClose: () => void;
-  onComplete: () => void;
+  onComplete: (message: string) => void;
 }) {
-  const [stage, setStage] = useState<"idle" | "launching" | "closing">("idle");
+  const [stage, setStage] = useState<"idle" | "saving" | "launching" | "closing">("idle");
 
-  function handleOpenInOrca() {
+  function completeAndClose(nextStage: "saving" | "launching", message: string) {
     if (stage !== "idle") {
       return;
     }
 
-    setStage("launching");
+    setStage(nextStage);
     window.setTimeout(() => {
       setStage("closing");
     }, 440);
     window.setTimeout(() => {
-      onComplete();
+      onComplete(message);
       onClose();
     }, 760);
   }
 
-  const isLaunching = stage === "launching";
+  function handleOpenInOrca() {
+    completeAndClose("launching", "Open in Orca is still a mock handoff in Phase 1.");
+  }
+
+  function handleSave3mf() {
+    completeAndClose("saving", "Mock 3MF save is not implemented in Phase 1.");
+  }
+
+  const isLaunching = stage === "launching" || stage === "saving";
   const isClosing = stage === "closing";
 
   return (
@@ -208,9 +218,7 @@ function OptimizationCompleteOverlay({
             <CheckCircle2 size={22} />
           </div>
           <div>
-            <span className="optimization-overlay__eyebrow">Optimization complete</span>
             <h2 id="optimization-overlay-title">Optimization complete</h2>
-            <p>AutoSlicer prepared a mock print plan and explained each adjustment below.</p>
           </div>
         </header>
 
@@ -228,6 +236,16 @@ function OptimizationCompleteOverlay({
           </div>
 
           <div className="optimization-overlay__footer">
+            <button className="optimization-overlay__button optimization-overlay__button--secondary" type="button" onClick={handleSave3mf}>
+              {stage === "saving" ? (
+                <>
+                  <CheckCircle2 size={14} />
+                  Saving 3MF...
+                </>
+              ) : (
+                "Save 3MF"
+              )}
+            </button>
             <button className="optimization-overlay__button" type="button" onClick={handleOpenInOrca}>
               {stage === "idle" ? (
                 "Open in Orca"

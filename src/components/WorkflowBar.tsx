@@ -19,9 +19,16 @@ export function WorkflowBar() {
 
   useEffect(() => {
     function handleProgress(event: Event) {
-      const detail = (event as CustomEvent<{ completedStep: number; activeStep: number }>).detail;
+      const detail = (event as CustomEvent<{ completedStep: number; activeStep: number; reset?: boolean }>).detail;
 
       if (!detail) {
+        return;
+      }
+
+      if (detail.reset) {
+        setActiveStep(0);
+        setCompletedThrough(-1);
+        setTravelingFrom(null);
         return;
       }
 
