@@ -1,6 +1,21 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertCircle, Bot, Check, Circle, Loader2, Upload, UserRound } from "lucide-react";
+import {
+  AlertCircle,
+  Bot,
+  Check,
+  ChevronRight,
+  Circle,
+  Gauge,
+  Loader2,
+  Lock,
+  Sparkles,
+  Trash2,
+  Upload,
+  UserRound,
+  X
+} from "lucide-react";
 import { optimizationChanges } from "../data/mock";
+import { AutoSlicerLogo } from "./AutoSlicerLogo";
 import { PromptBox } from "./controls";
 import { useMockUI } from "./MockUI";
 
@@ -21,10 +36,24 @@ type FlowState =
   | "sent-to-orca";
 type Message = { role: "AI" | "You"; text: string };
 type RequirementKey = "purpose" | "priority" | "material" | "supports";
+type AIPassType = "Standard Optimization" | "Deep Pass" | "Premium Deep Pass";
+type ContextChipTone = "preset" | "pass" | "override";
 type RequirementDisplayItem = {
   label: string;
   value: string;
   state: "complete" | "needs" | "incomplete";
+};
+
+type ContextChip = {
+  id: string;
+  label: string;
+  tone: ContextChipTone;
+  removable: boolean;
+};
+
+type OptimizationPreset = {
+  label: string;
+  prompt: string;
 };
 
 const requirementLabels: Record<RequirementKey, string> = {
@@ -75,8 +104,59 @@ const optimizationPhrases = [
   "Preparing settings pass"
 ];
 
+const defaultOptimizationPresets: OptimizationPreset[] = [
+  {
+    label: "Max Detail",
+    prompt: "Prioritize fine detail and crisp small features, even if the print takes longer."
+  },
+  {
+    label: "Max Strength",
+    prompt: "Prioritize strength and durability for a functional part that may carry load."
+  },
+  {
+    label: "Low Waste",
+    prompt: "Reduce material waste and avoid unnecessary supports while keeping the print reliable."
+  },
+  {
+    label: "Fast Print",
+    prompt: "Prioritize shorter print time while keeping the result dependable."
+  },
+  {
+    label: "Clean Surface",
+    prompt: "Prioritize the best visible surface finish and reduce marks on important faces."
+  },
+  {
+    label: "Accurate Fit",
+    prompt: "Prioritize dimensional accuracy and tight fit with other parts."
+  },
+  {
+    label: "Low Risk",
+    prompt: "Prioritize reliability and reduce the chance of print failure."
+  },
+  {
+    label: "Less Support",
+    prompt: "Minimize support material and support marks where possible."
+  },
+  {
+    label: "Low Warp",
+    prompt: "Prioritize bed adhesion and low warp for a more stable print."
+  },
+  {
+    label: "Clean Holes",
+    prompt: "Prioritize accurate holes, clean internal edges, and easy part assembly."
+  }
+];
+
+const aiPassOptions: { label: AIPassType; helper: string; placeholder?: boolean }[] = [
+  { label: "Standard Optimization", helper: "Best for most prints" },
+  { label: "Deep Pass", helper: "More detailed, uses more credits" },
+  { label: "Premium Deep Pass", helper: "Highest detail, placeholder only", placeholder: true }
+];
+
+const builtInManualOverrides = ["Ironing: Disabled", "Infill Density: 25%"];
+
 export function AIAssistantPanel() {
-  const { showToast, showOptimizationComplete } = useMockUI();
+  const { showToast, openModal, closeModal, confirm, showOptimizationComplete } = useMockUI();
   const [flowState, setFlowState] = useState<FlowState>("no-model");
   const [prompt, setPrompt] = useState("");
   const [modelFile, setModelFile] = useState<string | null>(null);
@@ -87,12 +167,21 @@ export function AIAssistantPanel() {
   const [safeDefaultsAccepted, setSafeDefaultsAccepted] = useState(false);
   const [showRequiredInfo, setShowRequiredInfo] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [isReplyMode, setIsReplyMode] = useState(false);
   const processingTimer = useRef<number | null>(null);
   const transitionTimer = useRef<number | null>(null);
   const optimizationPhraseTimer = useRef<number | null>(null);
   const optimizationCompleteTimer = useRef<number | null>(null);
   const [optimizationPhraseIndex, setOptimizationPhraseIndex] = useState(0);
   const [optimizationRunId, setOptimizationRunId] = useState(0);
+  const [plusMenuOpen, setPlusMenuOpen] = useState(false);
+  const [activePlusPanel, setActivePlusPanel] = useState<PlusMenuPanel>("presets");
+  const [optimizationPresets, setOptimizationPresets] = useState<OptimizationPreset[]>(defaultOptimizationPresets);
+  const [selectedPresets, setSelectedPresets] = useState<string[]>([]);
+  const [deletePresetMode, setDeletePresetMode] = useState(false);
+  const [aiPassType, setAiPassType] = useState<AIPassType>("Standard Optimization");
+  const [manualOverrideChips, setManualOverrideChips] = useState<string[]>([]);
+  const promptAreaRef = useRef<HTMLDivElement | null>(null);
   const optimizationOverlayShownRef = useRef(false);
   const mockUploadDurationMs = 1350;
   const mockUploadCompleteDurationMs = 1050;
@@ -115,6 +204,38 @@ export function AIAssistantPanel() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!plusMenuOpen) {
+      return;
+    }
+
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target as Element;
+
+      if (target.closest(".mock-modal-backdrop")) {
+        return;
+      }
+
+      if (!promptAreaRef.current?.contains(target)) {
+        setPlusMenuOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setPlusMenuOpen(false);
+      }
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [plusMenuOpen]);
 
   useEffect(() => {
     if (flowState !== "optimizing") {
@@ -189,6 +310,7 @@ export function AIAssistantPanel() {
     setModelFile(fileName);
     setShowRequiredInfo(false);
     setFlowState("uploading");
+    setIsReplyMode(false);
     clearAssistantMessages();
     showToast("Mock model uploaded. No file was parsed.", "ok");
 
@@ -210,6 +332,7 @@ export function AIAssistantPanel() {
   function handleOrientationDone() {
     setShowRequiredInfo(false);
     setFlowState("orientation-saving");
+    setIsReplyMode(false);
     clearAssistantMessages();
 
     if (transitionTimer.current) {
@@ -236,6 +359,10 @@ export function AIAssistantPanel() {
       return;
     }
 
+    submitPromptText(text);
+  }
+
+  function submitPromptText(text: string) {
     if (flowState === "optimizing") {
       setPrompt("");
       showToast("Mock optimization is already in progress.", "info");
@@ -270,10 +397,12 @@ export function AIAssistantPanel() {
 
       appendMessage({ role: "You", text });
       setPrompt("");
+      setIsReplyMode(true);
       processInformation(description, nextAnswers, false);
       return;
     }
 
+    setIsReplyMode(false);
     setDescription(text);
     setMissing([]);
     setAnswers({});
@@ -295,12 +424,14 @@ export function AIAssistantPanel() {
 
       if (nextMissing.length > 0 && !useDefaults) {
         setMissing(nextMissing);
+        setIsReplyMode(true);
         setFlowState("followup");
         clearAssistantMessages();
         return;
       }
 
       setMissing([]);
+      setIsReplyMode(false);
       setSafeDefaultsAccepted(useDefaults);
       advanceWorkflow(2, 3);
       setFlowState("ready");
@@ -309,6 +440,7 @@ export function AIAssistantPanel() {
   }
 
   function useSafeDefaults() {
+    setIsReplyMode(false);
     setSafeDefaultsAccepted(true);
     processInformation(description || "functional print with balanced reliability defaults", answers, true);
   }
@@ -320,6 +452,7 @@ export function AIAssistantPanel() {
     setOptimizationRunId((current) => current + 1);
     setMessages([]);
     setPrompt("");
+    setIsReplyMode(false);
     showToast("Mock optimization is preparing a result summary.", "info");
 
     if (optimizationCompleteTimer.current) {
@@ -367,6 +500,7 @@ export function AIAssistantPanel() {
     setMissing([]);
     setSafeDefaultsAccepted(false);
     setShowRequiredInfo(false);
+    setIsReplyMode(false);
     setMessages([]);
     resetWorkflow();
     showToast("Project reset. Ready for another mock model.", "ok");
@@ -374,16 +508,147 @@ export function AIAssistantPanel() {
 
   const nextMissingQuestion = missing.find((key) => !answers[key]);
   const shouldShowRequiredInfo = orientationConfirmed && showRequiredInfo && ["describe", "thinking", "followup"].includes(flowState);
+  const contextChips: ContextChip[] = [
+    ...selectedPresets.map((preset) => ({
+      id: `preset:${preset}`,
+      label: preset,
+      tone: "preset" as const,
+      removable: true
+    })),
+    ...(aiPassType === "Standard Optimization"
+      ? []
+      : [
+          {
+            id: `pass:${aiPassType}`,
+            label: aiPassType,
+            tone: "pass" as const,
+            removable: true
+          }
+        ]),
+    ...manualOverrideChips.map((override) => ({
+      id: `override:${override}`,
+      label: override,
+      tone: "override" as const,
+      removable: true
+    }))
+  ];
+
+  function closePlusMenu() {
+    setPlusMenuOpen(false);
+    setDeletePresetMode(false);
+  }
+
+  function selectPreset(preset: OptimizationPreset) {
+    if (deletePresetMode) {
+      deletePreset(preset.label);
+      return;
+    }
+
+    setSelectedPresets((current) => (current.includes(preset.label) ? current : [...current, preset.label]));
+    setPrompt(preset.prompt);
+    closePlusMenu();
+    submitPromptText(preset.prompt);
+  }
+
+  function deletePreset(label: string) {
+    setOptimizationPresets((current) => current.filter((preset) => preset.label !== label));
+    setSelectedPresets((current) => current.filter((preset) => preset !== label));
+  }
+
+  function saveOptimizationPreset(preset: OptimizationPreset) {
+    const normalizedLabel = preset.label.trim();
+    const normalizedPrompt = preset.prompt.trim();
+
+    if (!normalizedLabel || !normalizedPrompt) {
+      return;
+    }
+
+    setOptimizationPresets((current) => [
+      ...current.filter((item) => item.label.toLowerCase() !== normalizedLabel.toLowerCase()),
+      { label: normalizedLabel, prompt: normalizedPrompt }
+    ]);
+    closeModal();
+    setActivePlusPanel("presets");
+    setPlusMenuOpen(true);
+  }
+
+  function openAddPresetModal() {
+    openModal({
+      title: "Add Optimization Preset",
+      body: <AddPresetForm onSave={saveOptimizationPreset} />,
+      actions: []
+    });
+  }
+
+  function selectPassType(nextPass: AIPassType) {
+    closePlusMenu();
+
+    if (nextPass === "Standard Optimization") {
+      setAiPassType(nextPass);
+      return;
+    }
+
+    const isPremium = nextPass === "Premium Deep Pass";
+    confirm(
+      `Use ${nextPass}?`,
+      <p>
+        {nextPass} performs a more detailed setting review and may use more AutoSlicer Credits when real AI is enabled.
+        {isPremium ? " Premium Deep Pass is placeholder-only in the MVP." : ""}
+      </p>,
+      () => setAiPassType(nextPass)
+    );
+  }
+
+  function removeContextChip(chip: ContextChip) {
+    if (chip.tone === "preset") {
+      setSelectedPresets((current) => current.filter((preset) => preset !== chip.label));
+      return;
+    }
+
+    if (chip.tone === "pass") {
+      setAiPassType("Standard Optimization");
+      return;
+    }
+
+    setManualOverrideChips((current) => current.filter((override) => override !== chip.label));
+  }
+
+  function openCurrentOverrides() {
+    closePlusMenu();
+    openModal({
+      title: "Current Manual Overrides",
+      body: (
+        <div className="plus-menu-modal-list">
+          {[...builtInManualOverrides, ...manualOverrideChips].map((override) => (
+            <span key={override}><strong>{override.split(":")[0]}</strong>{override.split(":").slice(1).join(":").trim()}</span>
+          ))}
+        </div>
+      )
+    });
+  }
+
+  function saveManualOverride(label: string) {
+    setManualOverrideChips((current) => (current.includes(label) ? current : [...current, label]));
+    closeModal();
+  }
+
+  function openManualOverrideModal() {
+    closePlusMenu();
+    openModal({
+      title: "Add Manual Override",
+      body: <ManualOverrideForm onSave={saveManualOverride} />
+    });
+  }
 
   return (
     <aside className="ai-panel">
       <div className="ai-panel__top">
         <div className="ai-orb">
-          <Bot size={28} />
+          <AutoSlicerLogo size={92} />
         </div>
         <div>
           <h1>AutoSlicer AI</h1>
-          <p className="ai-model-label">MockProvider Standard</p>
+          <p className="ai-model-label">MockProvider {aiPassType.replace(" Optimization", "")}</p>
         </div>
       </div>
 
@@ -427,19 +692,52 @@ export function AIAssistantPanel() {
         ) : null}
       </div>
 
-      <div className="ai-panel__prompt">
+      <div className="ai-panel__prompt" ref={promptAreaRef}>
+        {contextChips.length > 0 ? (
+          <div className="prompt-context-row" aria-label="Selected prompt context">
+            {contextChips.map((chip) => (
+              <button
+                className={`prompt-context-chip prompt-context-chip--${chip.tone}`}
+                type="button"
+                key={chip.id}
+                onClick={() => removeContextChip(chip)}
+                aria-label={`Remove ${chip.label}`}
+              >
+                <span>{chip.label}</span>
+                {chip.removable ? <X size={12} /> : null}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {plusMenuOpen ? (
+          <PromptPlusMenu
+            activePanel={activePlusPanel}
+            presets={optimizationPresets}
+            selectedPresets={selectedPresets}
+            deletePresetMode={deletePresetMode}
+            aiPassType={aiPassType}
+            onActivePanelChange={setActivePlusPanel}
+            onPresetSelect={selectPreset}
+            onAddPreset={openAddPresetModal}
+            onDeletePresetModeChange={setDeletePresetMode}
+            onPassSelect={selectPassType}
+            onAddOverride={openManualOverrideModal}
+            onViewOverrides={openCurrentOverrides}
+          />
+        ) : null}
         <PromptBox
           value={prompt}
           onChange={setPrompt}
           onSubmit={handlePromptSubmit}
           placeholder={
-            flowState === "optimizing" || flowState === "optimization-complete"
-              ? "Mock optimization is running..."
-              : flowState === "followup" && nextMissingQuestion
-                ? followUpQuestions[nextMissingQuestion].placeholder
-                : examplePrompt
+            isReplyMode
+              ? "Reply to AutoSlicer AI"
+              : examplePrompt
           }
-          onAttach={() => showToast("Mock attachment picker is not implemented in Phase 1.", "info")}
+          onAttach={() => {
+            setActivePlusPanel("presets");
+            setPlusMenuOpen((current) => !current);
+          }}
         />
       </div>
     </aside>
@@ -447,6 +745,237 @@ export function AIAssistantPanel() {
 }
 
 type HeaderFlowState = Exclude<FlowState, "optimization-complete">;
+type PlusMenuPanel = "presets" | "pass" | "override";
+
+function PromptPlusMenu({
+  activePanel,
+  presets,
+  selectedPresets,
+  deletePresetMode,
+  aiPassType,
+  onActivePanelChange,
+  onPresetSelect,
+  onAddPreset,
+  onDeletePresetModeChange,
+  onPassSelect,
+  onAddOverride,
+  onViewOverrides
+}: {
+  activePanel: PlusMenuPanel;
+  presets: OptimizationPreset[];
+  selectedPresets: string[];
+  deletePresetMode: boolean;
+  aiPassType: AIPassType;
+  onActivePanelChange: (panel: PlusMenuPanel) => void;
+  onPresetSelect: (preset: OptimizationPreset) => void;
+  onAddPreset: () => void;
+  onDeletePresetModeChange: (active: boolean) => void;
+  onPassSelect: (passType: AIPassType) => void;
+  onAddOverride: () => void;
+  onViewOverrides: () => void;
+}) {
+  return (
+    <div className="prompt-plus-menu" role="menu" aria-label="Prompt quick actions">
+      <div className="prompt-plus-menu__main">
+        <PlusMenuCategory
+          icon={<Sparkles size={14} />}
+          label="Optimization Presets"
+          helper="Choose a print goal"
+          active={activePanel === "presets"}
+          onSelect={() => onActivePanelChange("presets")}
+        />
+        <PlusMenuCategory
+          icon={<Gauge size={14} />}
+          label="AI Pass Type"
+          helper="Standard or deeper review"
+          active={activePanel === "pass"}
+          onSelect={() => onActivePanelChange("pass")}
+        />
+        <PlusMenuCategory
+          icon={<Lock size={14} />}
+          label="Manual Override"
+          helper="Lock a setting value"
+          active={activePanel === "override"}
+          onSelect={() => onActivePanelChange("override")}
+        />
+      </div>
+      <div className="prompt-plus-menu__panel">
+        {activePanel === "presets" ? (
+          <div className={`prompt-plus-menu__presets ${deletePresetMode ? "is-delete-mode" : ""}`}>
+            <div className="prompt-plus-menu__grid">
+              {presets.map((preset) => (
+                <button
+                  className={selectedPresets.includes(preset.label) ? "is-selected" : ""}
+                  type="button"
+                  key={preset.label}
+                  role="menuitem"
+                  title={deletePresetMode ? `Delete ${preset.label}` : preset.prompt}
+                  onClick={() => onPresetSelect(preset)}
+                >
+                  <span>{preset.label}</span>
+                  {deletePresetMode ? <Trash2 className="preset-delete-icon" size={13} /> : selectedPresets.includes(preset.label) ? <Check size={13} /> : null}
+                </button>
+              ))}
+            </div>
+            <div className="prompt-plus-menu__preset-actions">
+              <button className="is-accent" type="button" role="menuitem" onClick={onAddPreset}>
+                Add Preset
+              </button>
+              <button
+                className={`is-accent ${deletePresetMode ? "is-danger-active" : ""}`}
+                type="button"
+                role="menuitem"
+                onClick={() => onDeletePresetModeChange(!deletePresetMode)}
+              >
+                {deletePresetMode ? "Done" : "Delete Preset"}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {activePanel === "pass" ? (
+          <div className="prompt-plus-menu__pass">
+            <div className="prompt-plus-menu__list">
+              {aiPassOptions.map((option) => (
+                <button
+                  className={aiPassType === option.label ? "is-selected" : ""}
+                  type="button"
+                  key={option.label}
+                  role="menuitem"
+                  onClick={() => onPassSelect(option.label)}
+                >
+                  <span>
+                    <strong>{option.label}</strong>
+                    <small>{option.helper}</small>
+                  </span>
+                  {aiPassType === option.label ? <Check size={13} /> : null}
+                </button>
+              ))}
+            </div>
+            <div className="prompt-plus-menu__pass-summary" aria-label="Mock AI pass usage">
+              <span>
+                <small>Credits</small>
+                <strong>10,000</strong>
+              </span>
+              <span>
+                <small>Model</small>
+                <strong>MockProvider</strong>
+              </span>
+            </div>
+          </div>
+        ) : null}
+
+        {activePanel === "override" ? (
+          <div className="prompt-plus-menu__list">
+            <button type="button" role="menuitem" onClick={onAddOverride}>
+              <span>
+                <strong>Add Manual Override</strong>
+                <small>Lock a value before AI review</small>
+              </span>
+            </button>
+            <button type="button" role="menuitem" onClick={onViewOverrides}>
+              <span>
+                <strong>View Current Overrides</strong>
+                <small>See mock locked values</small>
+              </span>
+            </button>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function PlusMenuCategory({
+  icon,
+  label,
+  helper,
+  active,
+  onSelect
+}: {
+  icon: ReactNode;
+  label: string;
+  helper: string;
+  active: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      className={active ? "is-active" : ""}
+      type="button"
+      role="menuitem"
+      onClick={onSelect}
+      onMouseEnter={onSelect}
+    >
+      <span className="prompt-plus-menu__icon">{icon}</span>
+      <span>
+        <strong>{label}</strong>
+        <small>{helper}</small>
+      </span>
+      <ChevronRight size={14} />
+    </button>
+  );
+}
+
+function AddPresetForm({ onSave }: { onSave: (preset: OptimizationPreset) => void }) {
+  const [label, setLabel] = useState("Clean Threads");
+  const [presetPrompt, setPresetPrompt] = useState(
+    "Prioritize clean threads, accurate fit, and reliable assembly surfaces."
+  );
+
+  return (
+    <form
+      className="manual-override-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave({ label, prompt: presetPrompt });
+      }}
+    >
+      <label>
+        <span>Preset name</span>
+        <input value={label} onChange={(event) => setLabel(event.target.value)} />
+      </label>
+      <label>
+        <span>Preset prompt text</span>
+        <textarea value={presetPrompt} onChange={(event) => setPresetPrompt(event.target.value)} />
+      </label>
+      <p>When selected, this text is sent through the same mock prompt flow as if the user typed it.</p>
+      <div>
+        <button className="mock-modal__button" type="submit">Save Mock Preset</button>
+      </div>
+    </form>
+  );
+}
+
+function ManualOverrideForm({ onSave }: { onSave: (label: string) => void }) {
+  const [setting, setSetting] = useState("Ironing");
+  const [value, setValue] = useState("Disabled");
+
+  return (
+    <form
+      className="manual-override-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const nextSetting = setting.trim() || "Manual setting";
+        const nextValue = value.trim() || "Mock value";
+        onSave(`${nextSetting}: ${nextValue}`);
+      }}
+    >
+      <label>
+        <span>Setting name</span>
+        <input value={setting} onChange={(event) => setSetting(event.target.value)} />
+      </label>
+      <label>
+        <span>Value</span>
+        <input value={value} onChange={(event) => setValue(event.target.value)} />
+      </label>
+      <p>Manual Overrides lock a value so AI can see it but cannot change it.</p>
+      <div>
+        <button className="mock-modal__button" type="submit">Save Mock Override</button>
+      </div>
+    </form>
+  );
+}
 
 function StepHeader({ flowState }: { flowState: HeaderFlowState }) {
   const stepCopy: Record<HeaderFlowState, { title: string; eyebrow: string }> = {

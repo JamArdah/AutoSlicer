@@ -1,13 +1,5 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import { CheckCircle2, Info, X } from "lucide-react";
-
-type ToastTone = "info" | "ok" | "warn";
-
-type Toast = {
-  id: number;
-  message: string;
-  tone: ToastTone;
-};
+import { CheckCircle2, X } from "lucide-react";
 
 type ModalAction = {
   label: string;
@@ -33,7 +25,7 @@ type OptimizationOverlayState = {
 };
 
 type MockUIContextValue = {
-  showToast: (message: string, tone?: ToastTone) => void;
+  showToast: (message: string, tone?: "info" | "ok" | "warn") => void;
   openModal: (modal: { title: string; body: ReactNode; actions?: ModalAction[] }) => void;
   closeModal: () => void;
   confirm: (title: string, body: ReactNode, onConfirm?: () => void) => void;
@@ -45,7 +37,6 @@ const MockUIContext = createContext<MockUIContextValue | null>(null);
 let toastId = 0;
 
 export function MockUIProvider({ children }: { children: ReactNode }) {
-  const [toasts, setToasts] = useState<Toast[]>([]);
   const [modal, setModal] = useState<ModalState | null>(null);
   const [optimizationOverlay, setOptimizationOverlay] = useState<OptimizationOverlayState | null>(null);
 
@@ -53,12 +44,8 @@ export function MockUIProvider({ children }: { children: ReactNode }) {
     setModal(null);
   }
 
-  function showToast(message: string, tone: ToastTone = "info") {
-    const id = ++toastId;
-    setToasts((current) => [...current.slice(-3), { id, message, tone }]);
-    window.setTimeout(() => {
-      setToasts((current) => current.filter((toast) => toast.id !== id));
-    }, 3200);
+  function showToast(_message: string, _tone: "info" | "ok" | "warn" = "info") {
+    // Intentionally empty: bottom-right toast notifications are disabled in this mock UI.
   }
 
   function openModal(nextModal: { title: string; body: ReactNode; actions?: ModalAction[] }) {
@@ -105,7 +92,6 @@ export function MockUIProvider({ children }: { children: ReactNode }) {
   return (
     <MockUIContext.Provider value={value}>
       {children}
-      <ToastViewport toasts={toasts} onDismiss={(id) => setToasts((current) => current.filter((toast) => toast.id !== id))} />
       {modal ? <MockModal modal={modal} onClose={closeModal} /> : null}
       {optimizationOverlay ? (
         <OptimizationCompleteOverlay
@@ -132,20 +118,9 @@ export function useMockUI() {
   return value;
 }
 
-function ToastViewport({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: number) => void }) {
-  return (
-    <div className="toast-viewport" aria-live="polite" aria-atomic="true">
-      {toasts.map((toast) => (
-        <button className={`mock-toast mock-toast--${toast.tone}`} type="button" key={toast.id} onClick={() => onDismiss(toast.id)}>
-          {toast.tone === "ok" ? <CheckCircle2 size={15} /> : <Info size={15} />}
-          <span>{toast.message}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function MockModal({ modal, onClose }: { modal: ModalState; onClose: () => void }) {
+  const footerActions = modal.actions.filter((action) => action.label !== "Close");
+
   return (
     <div className="mock-modal-backdrop" role="presentation" onMouseDown={onClose}>
       <section className="mock-modal" role="dialog" aria-modal="true" aria-labelledby="mock-modal-title" onMouseDown={(event) => event.stopPropagation()}>
@@ -156,18 +131,20 @@ function MockModal({ modal, onClose }: { modal: ModalState; onClose: () => void 
           </button>
         </header>
         <div className="mock-modal__body">{modal.body}</div>
-        <footer className="mock-modal__actions">
-          {modal.actions.map((action) => (
-            <button
-              className={`mock-modal__button mock-modal__button--${action.tone ?? "default"}`}
-              type="button"
-              key={action.label}
-              onClick={action.onClick ?? onClose}
-            >
-              {action.label}
-            </button>
-          ))}
-        </footer>
+        {footerActions.length > 0 ? (
+          <footer className="mock-modal__actions">
+            {footerActions.map((action) => (
+              <button
+                className={`mock-modal__button mock-modal__button--${action.tone ?? "default"}`}
+                type="button"
+                key={action.label}
+                onClick={action.onClick ?? onClose}
+              >
+                {action.label}
+              </button>
+            ))}
+          </footer>
+        ) : null}
       </section>
     </div>
   );
@@ -223,6 +200,12 @@ function OptimizationCompleteOverlay({
         </header>
 
         <div className="optimization-overlay__body">
+          <div className="optimization-overlay__credits" aria-label="Mock credits used">
+            <span>Mock credits used</span>
+            <strong>320</strong>
+            <small>No real billing active</small>
+          </div>
+
           <div className="optimization-overlay__list">
             {items.map((item) => (
               <article className="optimization-overlay__row" key={item.setting}>
