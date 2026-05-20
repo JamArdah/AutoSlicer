@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, FolderOpen, Lock, RotateCcw } from "lucide-react";
 import { CompactTable, DataRow, LockNote, SelectField, SegmentControl, Toggle } from "../components/controls";
 import { useMockUI } from "../components/MockUI";
@@ -15,12 +15,39 @@ import {
   settingsRoutingGroups,
   settingsSelectOptions
 } from "../data/mock";
+import type { AppTheme } from "../types";
 
 type SettingsSectionId = (typeof settingsCategories)[number]["id"];
 
-export function SettingsPage() {
+export function SettingsPage({ theme, onThemeChange }: { theme: AppTheme; onThemeChange: (theme: AppTheme) => void }) {
   const [activeSection, setActiveSection] = useState<SettingsSectionId>("general");
   const activeCategory = settingsCategories.find((category) => category.id === activeSection) ?? settingsCategories[0];
+  const navRefs = useRef<Partial<Record<SettingsSectionId, HTMLButtonElement | null>>>({});
+  const [indicator, setIndicator] = useState({ top: 0, left: 0, width: 0, height: 0, ready: false });
+
+  useEffect(() => {
+    const updateIndicator = () => {
+      const activeButton = navRefs.current[activeSection];
+
+      if (!activeButton) {
+        setIndicator((current) => ({ ...current, ready: true, height: 0 }));
+        return;
+      }
+
+      setIndicator({
+        top: activeButton.offsetTop,
+        left: activeButton.offsetLeft,
+        width: activeButton.offsetWidth,
+        height: activeButton.offsetHeight,
+        ready: true
+      });
+    };
+
+    updateIndicator();
+
+    window.addEventListener("resize", updateIndicator);
+    return () => window.removeEventListener("resize", updateIndicator);
+  }, [activeSection]);
 
   return (
     <section className="settings-workspace" aria-label="Settings workspace">
@@ -30,8 +57,20 @@ export function SettingsPage() {
       </header>
       <div className="settings-page">
         <nav className="settings-page__nav" aria-label="Settings categories">
+          <span
+            className={`settings-page__nav-indicator ${indicator.ready ? "is-ready" : ""}`}
+            style={{
+              transform: `translate(${indicator.left}px, ${indicator.top}px)`,
+              width: indicator.width,
+              height: indicator.height
+            }}
+            aria-hidden="true"
+          />
           {settingsCategories.map((category) => (
             <button
+              ref={(element) => {
+                navRefs.current[category.id] = element;
+              }}
               className={category.id === activeSection ? "is-active" : ""}
               type="button"
               key={category.id}
@@ -45,17 +84,15 @@ export function SettingsPage() {
           <header className="settings-section-heading">
             <h3>{activeCategory.label}</h3>
           </header>
-          {renderSection(activeSection)}
+          {renderSection(activeSection, theme, onThemeChange)}
         </div>
       </div>
     </section>
   );
 }
 
-function renderSection(section: SettingsSectionId) {
+function renderSection(section: SettingsSectionId, theme: AppTheme, onThemeChange: (theme: AppTheme) => void) {
   switch (section) {
-    case "appearance":
-      return <AppearanceSettings />;
     case "orca":
       return <OrcaConnectionSettings />;
     case "ai-routing":
@@ -74,16 +111,22 @@ function renderSection(section: SettingsSectionId) {
       return <AdvancedSettings />;
     case "general":
     default:
-      return <GeneralSettings />;
+      return <GeneralSettings theme={theme} onThemeChange={onThemeChange} />;
   }
 }
 
-function GeneralSettings() {
+function GeneralSettings({ theme, onThemeChange }: { theme: AppTheme; onThemeChange: (theme: AppTheme) => void }) {
+  const { showToast } = useMockUI();
+
   return (
     <>
       <SettingsCard title="Startup and projects">
-        <SettingRow label="Default startup page" description="Choose what AutoSlicer opens first.">
-          <SelectField value="new-project" options={settingsSelectOptions.startupPage} />
+        <SettingRow label="Dark mode" description="Switch between the dark desktop theme and the lighter UI theme.">
+          <SelectField
+            value={theme}
+            options={settingsSelectOptions.theme}
+            onChange={(value) => onThemeChange(value === "light" ? "light" : "dark")}
+          />
         </SettingRow>
         <SettingRow label="Default project save location" description="Mock folder used for generated project files.">
           <InlineAction value="%USERPROFILE%\\Documents\\AutoSlicer Projects" label="Change Folder" icon={<FolderOpen size={14} />} />
@@ -105,37 +148,15 @@ function GeneralSettings() {
         <SettingRow label="Reset app walkthrough" description="Show first-run guidance again.">
           <MockButton icon={<RotateCcw size={14} />}>Reset walkthrough</MockButton>
         </SettingRow>
-      </SettingsCard>
-    </>
-  );
-}
-
-function AppearanceSettings() {
-  return (
-    <>
-      <SettingsCard title="Theme">
-        <SettingRow label="Theme" description="Default stays close to the current Orca-style dark workspace.">
-          <SelectField value="orca-dark" options={settingsSelectOptions.theme} />
-        </SettingRow>
-        <SettingRow label="UI density" description="Controls how tightly settings rows are spaced.">
-          <SelectField value="compact" options={settingsSelectOptions.density} />
-        </SettingRow>
-        <SettingRow label="Accent color" description="Applies to active states and simple highlights.">
-          <SelectField value="teal" options={settingsSelectOptions.accent} />
-        </SettingRow>
-      </SettingsCard>
-      <SettingsCard title="Workspace display">
-        <SettingRow label="Keep AI panel darker than workspace" description="Preserves the current AI/sidebar contrast.">
-          <Toggle checked />
-        </SettingRow>
-        <SettingRow label="Reduce motion" description="Minimize nonessential animations.">
-          <Toggle />
-        </SettingRow>
-        <SettingRow label="Show grid background in workspace" description="Display the slicer-style work area grid.">
-          <Toggle checked />
-        </SettingRow>
-        <SettingRow label="Reset appearance settings" description="Restore the default dark desktop theme.">
-          <MockButton>Reset appearance</MockButton>
+        <SettingRow label="Reset appearance" description="Restore the default dark desktop theme.">
+          <MockButton
+            onClick={() => {
+              onThemeChange("dark");
+              showToast("Appearance reset to Dark.", "ok");
+            }}
+          >
+            Reset appearance
+          </MockButton>
         </SettingRow>
       </SettingsCard>
     </>

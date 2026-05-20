@@ -105,16 +105,76 @@ export const recentProjects = [
 ];
 
 export const recentProjectGallery = [
-  { name: "bracket-arm-v04.3mf", status: "2026-05-16 18:42", thumbnail: "plate" },
-  { name: "gearbox-cover-petg.3mf", status: "2026-05-14 09:18", thumbnail: "case" },
-  { name: "miniature-base-012.3mf", status: "File is missing", thumbnail: "missing" },
-  { name: "router-fixture-v2.3mf", status: "2026-05-08 15:27", thumbnail: "parts" },
-  { name: "fan-duct-revision.3mf", status: "File is missing", thumbnail: "missing" },
-  { name: "camera-mount-angle.3mf", status: "2026-04-30 11:04", thumbnail: "bracket" },
-  { name: "drawer-bin-grid.3mf", status: "2026-04-26 20:11", thumbnail: "bin" },
-  { name: "desk-hook-v03.3mf", status: "File is missing", thumbnail: "missing" },
-  { name: "nozzle-caddy-test.3mf", status: "2026-04-19 08:36", thumbnail: "caddy" },
-  { name: "Untitled.3mf", status: "File is missing", thumbnail: "missing" }
+  {
+    name: "bracket-arm-v04.3mf",
+    printedAt: "2026-05-16 18:42",
+    status: "Ready for Orca review",
+    summary: "Functional bracket optimized for strength and clean outer faces.",
+    thumbnail: "plate"
+  },
+  {
+    name: "gearbox-cover-petg.3mf",
+    printedAt: "2026-05-14 09:18",
+    status: "Good print logged",
+    summary: "PETG cover tuned for fit, surface quality, and light support cleanup.",
+    thumbnail: "case"
+  },
+  {
+    name: "miniature-base-012.3mf",
+    printedAt: "2026-05-11 21:06",
+    status: "File is missing",
+    summary: "Small display base with detail-first settings and support scar notes.",
+    thumbnail: "missing"
+  },
+  {
+    name: "router-fixture-v2.3mf",
+    printedAt: "2026-05-08 15:27",
+    status: "Draft optimization",
+    summary: "Workshop fixture adjusted for rigidity and stable plate adhesion.",
+    thumbnail: "parts"
+  },
+  {
+    name: "fan-duct-revision.3mf",
+    printedAt: "2026-05-03 13:14",
+    status: "File is missing",
+    summary: "Compact airflow test part with a low-risk support strategy.",
+    thumbnail: "missing"
+  },
+  {
+    name: "camera-mount-angle.3mf",
+    printedAt: "2026-04-30 11:04",
+    status: "Installed successfully",
+    summary: "Angled mount checked for dimensional fit and easy install.",
+    thumbnail: "bracket"
+  },
+  {
+    name: "drawer-bin-grid.3mf",
+    printedAt: "2026-04-26 20:11",
+    status: "Stable result",
+    summary: "Storage bin with even walls and a clean top edge.",
+    thumbnail: "bin"
+  },
+  {
+    name: "desk-hook-v03.3mf",
+    printedAt: "2026-04-22 08:09",
+    status: "File is missing",
+    summary: "Hook revision with a safer bend and better grip surface.",
+    thumbnail: "missing"
+  },
+  {
+    name: "nozzle-caddy-test.3mf",
+    printedAt: "2026-04-19 08:36",
+    status: "Good print logged",
+    summary: "Organized nozzle caddy tuned for fit and support-free assembly.",
+    thumbnail: "caddy"
+  },
+  {
+    name: "Untitled.3mf",
+    printedAt: "2026-04-12 16:52",
+    status: "File is missing",
+    summary: "Untitled mock record kept for testing the history flow.",
+    thumbnail: "missing"
+  }
 ];
 
 export const optimizationChanges = [
@@ -221,7 +281,6 @@ export const connectionRows = [
 
 export const settingsCategories = [
   { id: "general", label: "General" },
-  { id: "appearance", label: "Appearance" },
   { id: "orca", label: "OrcaSlicer Connection" },
   { id: "ai-routing", label: "AI & Model Routing" },
   { id: "credits", label: "Credits & Usage" },
@@ -233,15 +292,9 @@ export const settingsCategories = [
 ] as const;
 
 export const settingsSelectOptions = {
-  startupPage: [
-    { label: "Dashboard", value: "dashboard" },
-    { label: "New Project", value: "new-project" },
-    { label: "Last project", value: "last-project" }
-  ],
   theme: [
     { label: "Dark", value: "dark" },
-    { label: "Orca-style dark", value: "orca-dark" },
-    { label: "System", value: "system" }
+    { label: "Light", value: "light" }
   ],
   density: [
     { label: "Comfortable", value: "comfortable" },

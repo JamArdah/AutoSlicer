@@ -13,27 +13,25 @@ export function AutoSlicerLogo({ size = 74 }: AutoSlicerLogoProps) {
       aria-label="AutoSlicer logo"
     >
       <defs>
-        <clipPath id="autoslicer-logo-circle">
-          <circle cx="48" cy="48" r="41" />
+        <clipPath id="autoslicer-logo-clip">
+          <circle cx="48" cy="48" r="40.5" />
         </clipPath>
-        <linearGradient id="autoslicer-logo-accent" x1="29" y1="75" x2="70" y2="36" gradientUnits="userSpaceOnUse">
+        <linearGradient id="autoslicer-logo-teal" x1="31" y1="71" x2="72" y2="33" gradientUnits="userSpaceOnUse">
           <stop offset="0" stopColor="#0ea79f" />
           <stop offset="1" stopColor="#15d4ca" />
         </linearGradient>
-        <filter id="autoslicer-logo-shadow" x="-20%" y="-20%" width="140%" height="140%" colorInterpolationFilters="sRGB">
-          <feDropShadow dx="0" dy="5" stdDeviation="4" floodColor="#020609" floodOpacity="0.34" />
-        </filter>
       </defs>
 
-      <g filter="url(#autoslicer-logo-shadow)">
-        <circle cx="48" cy="48" r="44" fill="#f7f8f3" />
-        <g clipPath="url(#autoslicer-logo-circle)">
-          <circle cx="38" cy="38" r="35" fill="#202423" />
-          <circle cx="59" cy="61" r="34" fill="url(#autoslicer-logo-accent)" />
-          <path d="M17 69 68 18 79 29 28 80Z" fill="#f7f8f3" />
-          <path d="M25 77 76 26" fill="none" stroke="#dce5e2" strokeWidth="1.4" strokeLinecap="round" opacity="0.7" />
+      <g>
+        <circle cx="48" cy="48" r="44" fill="#f6f7f2" />
+        <g clipPath="url(#autoslicer-logo-clip)">
+          <circle cx="39" cy="37" r="27" fill="#252a2d" />
+          <circle cx="58" cy="62" r="28" fill="url(#autoslicer-logo-teal)" />
+          <path d="M19 70 69 20 78 29 28 79Z" fill="#f6f7f2" />
+          <path d="M21 74 76 28" fill="none" stroke="#e8ece7" strokeWidth="1.8" strokeLinecap="round" />
         </g>
-        <circle cx="48" cy="48" r="41.5" fill="none" stroke="#e6ebe8" strokeWidth="3" />
+        <circle cx="48" cy="48" r="41.5" fill="none" stroke="#dfe4df" strokeWidth="2.5" />
+        <circle cx="48" cy="48" r="44" fill="none" stroke="#ffffff" strokeOpacity="0.72" strokeWidth="1" />
       </g>
     </svg>
   );

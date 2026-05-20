@@ -23,6 +23,8 @@ export type PageDefinition = {
 
 export type StatusTone = "idle" | "ok" | "warn" | "ai";
 
+export type AppTheme = "dark" | "light";
+
 export type SelectOption = {
   label: string;
   value: string;
