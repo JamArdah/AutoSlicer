@@ -17,6 +17,7 @@ import {
 import { optimizationChanges } from "../data/mock";
 import { AutoSlicerLogo } from "./AutoSlicerLogo";
 import { PromptBox } from "./controls";
+import { useModelProject } from "./ModelProjectContext";
 import { useMockUI } from "./MockUI";
 
 type FlowState =
@@ -157,6 +158,7 @@ const builtInManualOverrides = ["Ironing: Disabled", "Infill Density: 25%"];
 
 export function AIAssistantPanel() {
   const { showToast, openModal, closeModal, confirm, showOptimizationComplete } = useMockUI();
+  const { importedModel, importStatus, importError, openModelPicker, clearImportedModel } = useModelProject();
   const [flowState, setFlowState] = useState<FlowState>("no-model");
   const [prompt, setPrompt] = useState("");
   const [modelFile, setModelFile] = useState<string | null>(null);
@@ -183,7 +185,7 @@ export function AIAssistantPanel() {
   const [manualOverrideChips, setManualOverrideChips] = useState<string[]>([]);
   const promptAreaRef = useRef<HTMLDivElement | null>(null);
   const optimizationOverlayShownRef = useRef(false);
-  const mockUploadDurationMs = 1350;
+  const handledModelIdRef = useRef<string | null>(null);
   const mockUploadCompleteDurationMs = 1050;
   const mockOrientationSaveDurationMs = 1120;
   const mockOrientationSavedDurationMs = 950;
@@ -204,6 +206,83 @@ export function AIAssistantPanel() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (importStatus !== "loading") {
+      return;
+    }
+
+    if (transitionTimer.current) {
+      window.clearTimeout(transitionTimer.current);
+    }
+
+    setFlowState("uploading");
+    setModelFile(null);
+    setOrientationConfirmed(false);
+    setDescription("");
+    setAnswers({});
+    setMissing([]);
+    setSafeDefaultsAccepted(false);
+    setShowRequiredInfo(false);
+    setMessages([]);
+    setIsReplyMode(false);
+    resetWorkflow();
+  }, [importStatus]);
+
+  useEffect(() => {
+    if (!importedModel || handledModelIdRef.current === importedModel.id) {
+      return;
+    }
+
+    handledModelIdRef.current = importedModel.id;
+    setModelFile(importedModel.fileName);
+    setFlowState("upload-complete");
+    clearAssistantMessages();
+    advanceWorkflow(0, 1);
+    showToast(
+      `${importedModel.fileName} loaded locally · ${importedModel.triangleCount.toLocaleString()} triangles`,
+      importedModel.warnings.length > 0 ? "warn" : "ok"
+    );
+
+    if (transitionTimer.current) {
+      window.clearTimeout(transitionTimer.current);
+    }
+
+    transitionTimer.current = window.setTimeout(() => {
+      setFlowState("orient");
+      clearAssistantMessages();
+    }, mockUploadCompleteDurationMs);
+  }, [importedModel]);
+
+  useEffect(() => {
+    if (importStatus !== "error" || !importError) {
+      return;
+    }
+
+    setModelFile(importedModel?.fileName ?? null);
+    setFlowState(importedModel ? "orient" : "no-model");
+    showToast(importError, "warn");
+  }, [importError, importStatus]);
+
+  useEffect(() => {
+    if (importedModel || importStatus !== "idle" || !handledModelIdRef.current) {
+      return;
+    }
+
+    handledModelIdRef.current = null;
+    setFlowState("no-model");
+    setModelFile(null);
+    setOrientationConfirmed(false);
+    setDescription("");
+    setAnswers({});
+    setMissing([]);
+    setSafeDefaultsAccepted(false);
+    setShowRequiredInfo(false);
+    setMessages([]);
+    setIsReplyMode(false);
+    resetWorkflow();
+    showToast("Model removed. Choose another STL or 3MF file when ready.", "ok");
+  }, [importStatus, importedModel]);
 
   useEffect(() => {
     if (!plusMenuOpen) {
@@ -305,28 +384,8 @@ export function AIAssistantPanel() {
     advanceWorkflow(5, 5);
   }
 
-  function handleMockUpload() {
-    const fileName = "bracket-arm-v04.stl";
-    setModelFile(fileName);
-    setShowRequiredInfo(false);
-    setFlowState("uploading");
-    setIsReplyMode(false);
-    clearAssistantMessages();
-    showToast("Mock model uploaded. No file was parsed.", "ok");
-
-    if (transitionTimer.current) {
-      window.clearTimeout(transitionTimer.current);
-    }
-
-    transitionTimer.current = window.setTimeout(() => {
-      advanceWorkflow(0, 1);
-      setFlowState("upload-complete");
-      clearAssistantMessages();
-      transitionTimer.current = window.setTimeout(() => {
-        setFlowState("orient");
-        clearAssistantMessages();
-      }, mockUploadCompleteDurationMs);
-    }, mockUploadDurationMs);
+  function handleOpenModelPicker() {
+    openModelPicker();
   }
 
   function handleOrientationDone() {
@@ -491,6 +550,8 @@ export function AIAssistantPanel() {
     }
 
     typedTextCache.clear();
+    handledModelIdRef.current = null;
+    clearImportedModel();
     setFlowState("no-model");
     setPrompt("");
     setModelFile(null);
@@ -503,7 +564,7 @@ export function AIAssistantPanel() {
     setIsReplyMode(false);
     setMessages([]);
     resetWorkflow();
-    showToast("Project reset. Ready for another mock model.", "ok");
+    showToast("Project reset. Ready for another model.", "ok");
   }
 
   const nextMissingQuestion = missing.find((key) => !answers[key]);
@@ -658,7 +719,7 @@ export function AIAssistantPanel() {
           <StepBody
             flowState={flowState}
             nextMissingQuestion={nextMissingQuestion}
-            onUpload={handleMockUpload}
+            onUpload={handleOpenModelPicker}
             onOrientationDone={handleOrientationDone}
             onReview={() => handlePromptSubmit()}
             onUseDefaults={useSafeDefaults}
@@ -1051,7 +1112,7 @@ function StepBody({
     return (
       <TransitionCard
         title="Model loading"
-        text="Reading mock file metadata. Later this progress will map to the actual file size loading state."
+        text="Parsing the selected STL or 3MF locally. The model file is not being uploaded."
         mode="loading"
       />
     );
@@ -1061,7 +1122,7 @@ function StepBody({
     return (
       <TransitionCard
         title="Model loaded"
-        text="Upload complete. Moving to orientation."
+        text="Geometry and model dimensions are ready. Moving to orientation review."
         mode="complete"
       />
     );

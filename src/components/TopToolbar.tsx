@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, FileText, FolderOpen, Menu, Save, Undo2 } from "lucide-react";
 import { pages } from "../data/mock";
 import type { PageId } from "../types";
+import { useModelProject } from "./ModelProjectContext";
 import { useMockUI } from "./MockUI";
 
 const topTabs: Array<{ id: PageId; label: string }> = [
@@ -14,6 +15,8 @@ export function TopToolbar({ activePage, onNavigate }: { activePage: PageId; onN
   const activeLabel = pages.find((page) => page.id === activePage)?.label ?? "New Project";
   const [menuOpen, setMenuOpen] = useState(false);
   const { showToast, openModal } = useMockUI();
+  const { importedModel, openModelPicker, clearImportedModel } = useModelProject();
+  const projectTitle = importedModel ? importedModel.fileName.replace(/\.[^.]+$/, "") : "Untitled Project";
   const tabRefs = useRef<Record<PageId, HTMLButtonElement | null>>({
     dashboard: null,
     "new-project": null,
@@ -83,8 +86,14 @@ export function TopToolbar({ activePage, onNavigate }: { activePage: PageId; onN
               onAction={(label) => {
                 setMenuOpen(false);
                 if (label === "New Project") {
+                  clearImportedModel();
                   onNavigate("new-project");
-                  showToast("New mock project workspace opened.", "ok");
+                  showToast("New project workspace opened.", "ok");
+                  return;
+                }
+                if (label === "Import model...") {
+                  onNavigate("new-project");
+                  openModelPicker();
                   return;
                 }
                 if (label === "Open Project...") {
@@ -112,7 +121,7 @@ export function TopToolbar({ activePage, onNavigate }: { activePage: PageId; onN
         </div>
         <div className="project-titlebar__identity">
           <span>
-            <strong>bracket-arm-v04</strong>
+            <strong title={importedModel?.fileName}>{projectTitle}</strong>
             <small>AutoSlicer / {activeLabel}</small>
           </span>
         </div>
@@ -152,7 +161,7 @@ function AppMenu({ onAction }: { onAction: (label: string) => void }) {
       <MenuItem icon={<Save size={16} />} label="Save Project" shortcut="Ctrl+S" onAction={onAction} disabled />
       <MenuItem icon={<Save size={16} />} label="Save Project as..." shortcut="Ctrl+Shift+S" onAction={onAction} />
       <MenuDivider />
-      <MenuItem label="Import" submenu onAction={onAction} />
+      <MenuItem icon={<FolderOpen size={16} />} label="Import model..." onAction={onAction} />
       <MenuItem label="Export" submenu onAction={onAction} />
       <MenuDivider />
       <MenuItem icon={<Undo2 size={16} />} label="Quit" onAction={onAction} />
