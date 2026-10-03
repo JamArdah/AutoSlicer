@@ -9,6 +9,9 @@
     "devUrl": "http://127.0.0.1:1420",
     "frontendDist": "../dist"
   },
+  "bundle": {
+    "resources": { "../backend/orca.ps1": "backend/orca.ps1" }
+  },
   "app": {
     "windows": [
       {

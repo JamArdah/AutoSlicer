@@ -1,0 +1,56 @@
+import { useEffect, useState } from 'react';
+import { bedLabels, profilesForPrinter, type ProfileScope } from '../lib/orca';
+import { useOrca } from './OrcaContext';
+
+export function OrcaSetupPanel() {
+  const orca = useOrca();
+  const [appPath, setAppPath] = useState(orca.appPath);
+  const [configPath, setConfigPath] = useState(orca.configPath);
+  useEffect(() => { setAppPath(orca.appPath); setConfigPath(orca.configPath); }, [orca.appPath, orca.configPath]);
+  const issues = orca.catalog?.profiles.filter(p => p.issue) ?? [];
+  return (
+    <div className="orca-setup-panel">
+      <section className="settings-card">
+        <h4>Connect to your OrcaSlicer</h4>
+        <p>Read your installed profiles and user presets. Your original Orca files stay unchanged.</p>
+        <form onSubmit={event => { event.preventDefault(); void orca.scan(appPath, configPath); }}>
+          <label>OrcaSlicer executable<input value={appPath} onChange={event => setAppPath(event.target.value)} placeholder="Leave blank to detect OrcaSlicer" disabled={orca.scanning} /></label>
+          <label>Configuration folder<input value={configPath} onChange={event => setConfigPath(event.target.value)} placeholder="Leave blank to use %APPDATA%\OrcaSlicer" disabled={orca.scanning} /></label>
+          <div className="orca-setup-actions">
+            <button className="settings-button" type="submit" disabled={orca.scanning}>{orca.scanning ? 'Reading Orca profiles…' : 'Connect / Rescan profiles'}</button>
+            <button className="settings-button" type="button" disabled={orca.scanning} onClick={() => void orca.scan('', '')}>Auto-detect</button>
+          </div>
+        </form>
+        {orca.scanning ? <p role="status">Reading installed defaults and user presets, then resolving inheritance. Large profile libraries can take a minute.</p> : null}
+        {orca.error ? <p className="orca-error" role="alert">{orca.error}</p> : null}
+        {orca.storageError ? <p className="orca-error" role="alert">{orca.storageError}</p> : null}
+        {orca.catalog ? <p className="orca-status" role="status">Connected · {orca.catalog.profiles.filter(p => p.scope === 'machine' && !p.issue).length} printers · {orca.catalog.profiles.filter(p => p.scope === 'filament' && !p.issue).length} filaments · {orca.catalog.profiles.filter(p => p.scope === 'process' && !p.issue).length} processes<br />Scanned {new Date(orca.catalog.scannedAt).toLocaleString()}</p> : null}
+      </section>
+      {orca.catalog ? (
+        <section className="settings-card">
+          <h4>Choose your base setup</h4>
+          {(['machine', 'filament', 'process'] as ProfileScope[]).map(scope => (
+            <label key={scope}>{scope === 'machine' ? 'Printer / nozzle variant' : scope === 'filament' ? 'Filament profile' : 'Process profile'}
+              <select value={orca.selection[scope]} disabled={scope !== 'machine' && !orca.printer} onChange={event => orca.choose(scope, event.target.value)}>
+                <option value="">Select {scope === 'machine' ? 'a printer' : `a ${scope} profile`}</option>
+                {profilesForPrinter(orca.catalog, scope, orca.printer).map(profile => <option key={profile.id} value={profile.id} disabled={!!profile.issue}>{profile.name} · {profile.source === 'user' ? `User / ${profile.account}` : profile.vendor}{profile.issue ? ' (unavailable)' : ''}</option>)}
+              </select>
+            </label>
+          ))}
+          <label>Bed surface<select value={orca.selection.bed} disabled={!orca.filament} onChange={event => orca.choose('bed', event.target.value)}>
+            <option value="">Select a bed surface</option>
+            {orca.filament?.bedKeys.filter(key => bedLabels[key]).map(key => <option key={key} value={key}>{bedLabels[key]}</option>)}
+          </select></label>
+          {orca.filament && !orca.filament.bedKeys.length ? <p className="orca-error">This filament profile has no supported bed-temperature fields. Bed selection is unavailable.</p> : null}
+          {orca.buildVolume ? <p>Build volume: {orca.buildVolume.width} × {orca.buildVolume.depth} × {orca.buildVolume.height} mm · Nozzle: {orca.printer?.nozzleDiameters.join(', ') || 'not specified'} mm</p> : null}
+          {[orca.filament, orca.process].filter(p => p?.compatibilityCondition).length > 0 ? <p className="orca-warning">One or more profiles include an Orca compatibility expression. Exact printer lists are filtered; expressions need review in Orca.</p> : null}
+          {orca.resolving ? <p role="status">Loading selected profile values…</p> : null}
+          {orca.resolveError ? <p className="orca-error" role="alert">{orca.resolveError}</p> : null}
+          {orca.ready ? <p className="orca-status" role="status">Base setup loaded and saved locally. Optimization and 3MF export remain mock-only.</p> : null}
+          {orca.resolved.length ? <details><summary>Resolved profile details</summary>{orca.resolved.map(profile => <p key={profile.id}>{orca.catalog?.profiles.find(p => p.id === profile.id)?.name}: {Object.keys(profile.settings).length} fields · {profile.chain.length ? `Inherits ${profile.chain.join(' → ')}` : 'No parent profile'}</p>)}</details> : null}
+        </section>
+      ) : null}
+      {issues.length > 0 || orca.catalog?.warnings.length ? <details className="settings-card"><summary>Scan diagnostics ({issues.length + (orca.catalog?.warnings.length ?? 0)})</summary><p>Unavailable profiles are excluded from usable counts and cannot be selected.</p><ul>{issues.map(p => <li key={p.id}>{p.name}: {p.issue}</li>)}{orca.catalog?.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></details> : null}
+    </div>
+  );
+}

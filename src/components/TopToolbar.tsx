@@ -4,9 +4,11 @@ import { pages } from "../data/mock";
 import type { PageId } from "../types";
 import { useModelProject } from "./ModelProjectContext";
 import { useMockUI } from "./MockUI";
+import { useOrca } from "./OrcaContext";
 
 const topTabs: Array<{ id: PageId; label: string }> = [
   { id: "new-project", label: "Project" },
+  { id: "connect-orca", label: "Orca setup" },
   { id: "settings", label: "Settings" },
   { id: "history", label: "History" }
 ];
@@ -16,6 +18,7 @@ export function TopToolbar({ activePage, onNavigate }: { activePage: PageId; onN
   const [menuOpen, setMenuOpen] = useState(false);
   const { showToast, openModal } = useMockUI();
   const { importedModel, openModelPicker, clearImportedModel } = useModelProject();
+  const { printer, scanning } = useOrca();
   const projectTitle = importedModel ? importedModel.fileName.replace(/\.[^.]+$/, "") : "Untitled Project";
   const tabRefs = useRef<Record<PageId, HTMLButtonElement | null>>({
     dashboard: null,
@@ -122,7 +125,7 @@ export function TopToolbar({ activePage, onNavigate }: { activePage: PageId; onN
         <div className="project-titlebar__identity">
           <span>
             <strong title={importedModel?.fileName}>{projectTitle}</strong>
-            <small>AutoSlicer / {activeLabel}</small>
+            <small>AutoSlicer / {activeLabel} · {scanning ? "Reading Orca…" : printer?.name ?? "Choose Orca setup"}</small>
           </span>
         </div>
         <nav className="project-titlebar__tabs" aria-label="Workspace tabs">

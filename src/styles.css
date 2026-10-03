@@ -5392,6 +5392,22 @@ button {
   }
 
 }
+/* Real local Orca setup */
+.orca-setup-panel { width: min(100%, 960px); display: grid; gap: 18px; padding-bottom: 24px; min-height: 0; overflow: auto; align-content: start; grid-auto-rows: max-content; }
+.orca-setup-panel .settings-card { padding: 20px; }
+.orca-setup-panel h4 { margin: 0 0 12px; font-size: 16px; }
+.orca-setup-panel p { font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.orca-setup-panel form { display: grid; gap: 12px; }
+.orca-setup-panel label { display: grid; gap: 7px; font-size: 13px; margin: 12px 0; }
+.orca-setup-panel input, .orca-setup-panel select { box-sizing: border-box; width: 100%; min-width: 0; padding: 11px; color: var(--text); background: var(--field); border: 1px solid var(--line-strong); border-radius: 6px; }
+.orca-setup-panel option { color: var(--text); background: var(--field); }
+.orca-setup-panel button:disabled, .orca-setup-panel select:disabled { opacity: .55; cursor: wait; }
+.orca-setup-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.orca-status { color: #21bfae; }
+.orca-error { color: #ef8a86; }
+.orca-warning { color: #d4a753; }
+.orca-setup-panel summary { cursor: pointer; font-size: 13px; }
+.orca-setup-panel li { margin: 8px 0; font-size: 12px; }
 .validation-page { height: 100%; overflow: auto; padding: 24px; max-width: 960px; }
 
 /* Hardened desktop workflow: native modal focus/inert handling and bounded layouts. */

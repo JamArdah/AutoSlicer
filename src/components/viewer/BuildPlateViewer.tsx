@@ -3,8 +3,11 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, OrbitControls, Text } from "@react-three/drei";
 import { AlertTriangle, Box as BoxIcon, Loader2, RefreshCw, Trash2 } from "lucide-react";
 import { Box3, MOUSE, Quaternion, Shape, TOUCH, Vector3 } from "three";
-import type { ImportedModel } from "../../lib/modelImport";
+import { sceneUnitsPerMm, type ImportedModel } from "../../lib/modelImport";
 import { useModelProject } from "../ModelProjectContext";
+import { useProjectFile } from "../ProjectFileContext";
+import { useOrca } from "../OrcaContext";
+import { bedLabels, type BuildVolume } from "../../lib/orca";
 
 type ViewerTheme = "dark" | "light";
 
@@ -14,9 +17,8 @@ const plateWidth = p1sPlateSize;
 const plateDepth = p1sPlateSize;
 const p1sGridMinorMm = 10;
 const p1sGridMajorMm = 50;
-const sceneUnitsPerMm = p1sPlateSize / p1sPlateSizeMm;
 const minZoomDistance = 1.2;
-const maxZoomDistance = 28;
+const maxZoomDistance = 300;
 const plateSurfaceY = 0.034;
 const buildPlateOrbitTarget = [0, plateSurfaceY, 0] as const;
 const buildPlateOrbitTargetVector = new Vector3(...buildPlateOrbitTarget);
@@ -85,13 +87,16 @@ const palettes = {
 
 export function BuildPlateViewer() {
   const theme = useViewerTheme();
-  const { importedModel, importStatus, openModelPicker, clearImportedModel } = useModelProject();
+  const { importedModel, importStatus } = useModelProject();
+  const { importModel: openModelPicker, newProject: clearImportedModel } = useProjectFile();
+  const { buildVolume, selection, printer } = useOrca();
+  const bedLabel = bedLabels[selection.bed] ?? "Select bed surface";
 
   return (
     <section className="build-plate-viewer" data-viewer-theme={theme} aria-label="Interactive 3D build plate viewer">
       <Canvas
         className="build-plate-viewer__canvas"
-        camera={{ position: [0, 8.8, 8.15], fov: 36, near: 0.1, far: 70 }}
+        camera={{ position: [0, 8.8, 8.15], fov: 36, near: 0.1, far: 600 }}
         dpr={1}
         flat
         frameloop="always"
@@ -99,7 +104,7 @@ export function BuildPlateViewer() {
         gl={{ alpha: false, antialias: false, powerPreference: "high-performance", stencil: false }}
         performance={{ min: 0.5, debounce: 200 }}
       >
-        <SlicerScene theme={theme} importedModel={importedModel} />
+        <SlicerScene theme={theme} importedModel={importedModel} buildVolume={buildVolume} />
       </Canvas>
       {importStatus === "loading" ? (
         <div className="build-plate-viewer__loading" role="status">
@@ -108,14 +113,14 @@ export function BuildPlateViewer() {
         </div>
       ) : null}
       {importedModel ? (
-        <ModelInfoCard model={importedModel} onReplace={openModelPicker} onRemove={clearImportedModel} />
+        <ModelInfoCard model={importedModel} buildVolume={buildVolume} onReplace={openModelPicker} onRemove={clearImportedModel} />
       ) : null}
-      <div className="build-plate-viewer__hint">256 x 256 textured PEI plate / drag to orbit / wheel to zoom / right-drag to pan</div>
+      <div className="build-plate-viewer__hint">{buildVolume ? `${printer?.name} · ${buildVolume.width} × ${buildVolume.depth} × ${buildVolume.height} mm · ${bedLabel}` : "256 × 256 mm preview plate · Choose your printer in Orca setup"} / drag to orbit / wheel to zoom / right-drag to pan</div>
     </section>
   );
 }
 
-function SlicerScene({ theme, importedModel }: { theme: ViewerTheme; importedModel: ImportedModel | null }) {
+function SlicerScene({ theme, importedModel, buildVolume }: { theme: ViewerTheme; importedModel: ImportedModel | null; buildVolume: BuildVolume | null }) {
   const palette = palettes[theme];
   const controlsRef = useRef<any>(null);
   const plateOpacity = usePlateOpacity();
@@ -132,7 +137,7 @@ function SlicerScene({ theme, importedModel }: { theme: ViewerTheme; importedMod
       />
       <PlateOpacityContext.Provider value={plateOpacity}>
         <group>
-          <BuildPlate palette={palette} />
+          {buildVolume ? <ProfileBuildPlate palette={palette} volume={buildVolume} /> : <BuildPlate palette={palette} />}
         </group>
       </PlateOpacityContext.Provider>
       {importedModel ? (
@@ -150,7 +155,7 @@ function SlicerScene({ theme, importedModel }: { theme: ViewerTheme; importedMod
           />
         </>
       ) : null}
-      <ImportedModelCameraFramer importedModel={importedModel} controlsRef={controlsRef} />
+      <ImportedModelCameraFramer importedModel={importedModel} buildVolume={buildVolume} controlsRef={controlsRef} />
       <WheelZoomBridge controlsRef={controlsRef} />
       <PlateCenteredRotateControls controlsRef={controlsRef} />
       <OrbitControls
@@ -183,25 +188,23 @@ function SlicerScene({ theme, importedModel }: { theme: ViewerTheme; importedMod
 
 function ImportedModelCameraFramer({
   importedModel,
+  buildVolume,
   controlsRef
 }: {
   importedModel: ImportedModel | null;
+  buildVolume: BuildVolume | null;
   controlsRef: RefObject<any>;
 }) {
   const { camera, invalidate } = useThree();
 
   useEffect(() => {
-    if (!importedModel) {
-      return;
-    }
-
-    importedModel.object.updateMatrixWorld(true);
-    const bounds = new Box3().setFromObject(importedModel.object);
-    const size = bounds.getSize(new Vector3());
+    importedModel?.object.updateMatrixWorld(true);
+    const size = importedModel ? new Box3().setFromObject(importedModel.object).getSize(new Vector3()) : new Vector3();
     const target = new Vector3(0, Math.min(Math.max(size.y * 0.28, plateSurfaceY), 2.4), 0);
     const direction = new Vector3(0, 0.73, 0.68).normalize();
     const fov = "fov" in camera && typeof camera.fov === "number" ? camera.fov : 36;
-    const widestSpan = Math.max(7.7, size.x, size.z, size.y * 1.35);
+    const plateSpan = buildVolume ? Math.max(buildVolume.width, buildVolume.depth) * sceneUnitsPerMm + 0.5 : 7.7;
+    const widestSpan = Math.max(plateSpan, size.x, size.z, size.y * 1.35);
     const fittedDistance = (widestSpan / (2 * Math.tan((fov * Math.PI) / 360))) * 1.08;
     const distance = Math.max(12, Math.min(fittedDistance, maxZoomDistance - 1));
 
@@ -216,21 +219,30 @@ function ImportedModelCameraFramer({
     }
 
     invalidate();
-  }, [camera, controlsRef, importedModel, invalidate]);
+  }, [camera, controlsRef, importedModel, buildVolume, invalidate]);
 
   return null;
 }
 
 function ModelInfoCard({
   model,
+  buildVolume,
   onReplace,
   onRemove
 }: {
   model: ImportedModel;
+  buildVolume: BuildVolume | null;
   onReplace: () => void;
   onRemove: () => void;
 }) {
   const dimensions = model.dimensionsMm.map((value) => formatDimension(value)).join(" x ");
+  const warnings = [...model.warnings];
+  if (!buildVolume) warnings.push("Select an Orca printer to check model dimensions against its build volume.");
+  else {
+    if (model.dimensionsMm[0] > buildVolume.width || model.dimensionsMm[1] > buildVolume.depth) warnings.push("Model exceeds the selected printer's build-area bounds.");
+    if (model.dimensionsMm[2] > buildVolume.height) warnings.push(`Model exceeds the selected printer's ${buildVolume.height} mm height limit.`);
+    if (buildVolume.polygon.length !== 4) warnings.push("Dimensions are checked against bed bounds only. Review fit on this non-rectangular bed in Orca.");
+  }
 
   return (
     <article className="model-info-card" aria-label="Imported model information">
@@ -253,7 +265,7 @@ function ModelInfoCard({
           <dd>{model.triangleCount.toLocaleString()} triangles · {model.meshCount} {model.meshCount === 1 ? "mesh" : "meshes"}</dd>
         </div>
       </dl>
-      {model.warnings.map((warning) => (
+      {warnings.map((warning) => (
         <p className="model-info-card__warning" key={warning}>
           <AlertTriangle size={13} />
           {warning}
@@ -499,6 +511,51 @@ function WheelZoomBridge({ controlsRef }: { controlsRef: RefObject<any> }) {
   }, [camera, controlsRef, gl, invalidate]);
 
   return null;
+}
+
+function ProfileBuildPlate({ palette, volume }: { palette: (typeof palettes)[ViewerTheme]; volume: BuildVolume }) {
+  const opacity = useCurrentPlateOpacity();
+  const { shape, lines } = useMemo(() => {
+    const centerX = volume.minX + volume.width / 2;
+    const centerY = volume.minY + volume.depth / 2;
+    const polygon = volume.polygon.map(([x, y]) => [(x - centerX) * sceneUnitsPerMm, (y - centerY) * sceneUnitsPerMm]);
+    const shape = new Shape();
+    polygon.forEach(([x, y], index) => index === 0 ? shape.moveTo(x, y) : shape.lineTo(x, y));
+    shape.closePath();
+    const positions: number[] = [];
+    // Clip 10 mm grid lines to the profile polygon, including circular/nonrectangular beds.
+    for (const axis of [0, 1]) {
+      const start = axis === 0 ? volume.minX : volume.minY;
+      const span = axis === 0 ? volume.width : volume.depth;
+      const center = axis === 0 ? centerX : centerY;
+      for (let mm = Math.ceil(start / 10) * 10; mm < start + span; mm += 10) {
+        const coordinate = (mm - center) * sceneUnitsPerMm;
+        const crossings: number[] = [];
+        polygon.forEach((a, index) => {
+          const b = polygon[(index + 1) % polygon.length];
+          if ((a[axis] <= coordinate && b[axis] > coordinate) || (b[axis] <= coordinate && a[axis] > coordinate)) {
+            crossings.push(a[1 - axis] + (coordinate - a[axis]) * (b[1 - axis] - a[1 - axis]) / (b[axis] - a[axis]));
+          }
+        });
+        crossings.sort((a, b) => a - b);
+        for (let index = 0; index + 1 < crossings.length; index += 2) {
+          if (axis === 0) positions.push(coordinate, plateSurfaceY + 0.02, -crossings[index], coordinate, plateSurfaceY + 0.02, -crossings[index + 1]);
+          else positions.push(crossings[index], plateSurfaceY + 0.02, -coordinate, crossings[index + 1], plateSurfaceY + 0.02, -coordinate);
+        }
+      }
+    }
+    return { shape, lines: new Float32Array(positions) };
+  }, [volume]);
+  return <group>
+    <mesh position={[0, plateSurfaceY, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <shapeGeometry args={[shape]} />
+      <meshStandardMaterial color={palette.plateTop} roughness={0.9} side={2} transparent opacity={opacity} depthWrite={opacity === 1} />
+    </mesh>
+    <lineSegments>
+      <bufferGeometry><bufferAttribute attach="attributes-position" args={[lines, 3]} /></bufferGeometry>
+      <lineBasicMaterial color={palette.gridMajor} transparent opacity={opacity * 0.3} depthWrite={false} />
+    </lineSegments>
+  </group>;
 }
 
 function BuildPlate({ palette }: { palette: (typeof palettes)[ViewerTheme] }) {

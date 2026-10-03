@@ -352,7 +352,7 @@ export function AIAssistantPanel() {
       value: orientationConfirmed ? "Complete" : modelFile ? "Needs confirmation" : "Waiting for model",
       state: orientationConfirmed ? "complete" : modelFile ? "needs" : "incomplete"
     },
-    ...(["purpose", "priority", "material", "supports"] as RequirementKey[]).map((key) => ({
+    ...(["purpose", "priority", "material", "supports"] as RequirementKey[]).map<RequirementDisplayItem>((key) => ({
       label: requirementLabels[key],
       value: detected[key] ? "Complete" : missing.includes(key) ? "Needs answer" : "Missing",
       state: detected[key] ? "complete" : missing.includes(key) ? "needs" : "incomplete"

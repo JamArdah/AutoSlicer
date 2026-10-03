@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, FolderOpen, Lock, RotateCcw } from "lucide-react";
 import { CompactTable, DataRow, LockNote, SelectField, SegmentControl, Toggle } from "../components/controls";
 import { useMockUI } from "../components/MockUI";
+import { OrcaSetupPanel } from "../components/OrcaSetupPanel";
 import {
-  connectionRows,
   settingsCategories,
   settingsCreditUsageColumns,
   settingsCreditUsageRows,
@@ -11,7 +11,6 @@ import {
   settingsManualOverrideRows,
   settingsOptimizationGoals,
   settingsPrivacyStatus,
-  settingsProfileStats,
   settingsRoutingGroups,
   settingsSelectOptions
 } from "../data/mock";
@@ -94,7 +93,7 @@ export function SettingsPage({ theme, onThemeChange }: { theme: AppTheme; onThem
 function renderSection(section: SettingsSectionId, theme: AppTheme, onThemeChange: (theme: AppTheme) => void) {
   switch (section) {
     case "orca":
-      return <OrcaConnectionSettings />;
+      return <OrcaSetupPanel />;
     case "ai-routing":
       return <AIRoutingSettings />;
     case "credits":
@@ -158,34 +157,6 @@ function GeneralSettings({ theme, onThemeChange }: { theme: AppTheme; onThemeCha
             Reset appearance
           </MockButton>
         </SettingRow>
-      </SettingsCard>
-    </>
-  );
-}
-
-function OrcaConnectionSettings() {
-  return (
-    <>
-      <SettingsCard title="OrcaSlicer paths">
-        <SettingRow label="OrcaSlicer application path" description="Mock executable location for future launch behavior.">
-          <InlineAction value={connectionRows[0][1]} label="Change App Path" />
-        </SettingRow>
-        <SettingRow label="OrcaSlicer config folder" description="Mock folder that will be scanned in a later phase.">
-          <InlineAction value={connectionRows[1][1]} label="Change Config Folder" />
-        </SettingRow>
-        <SettingRow label="Last profile scan" description="Current value is placeholder scan metadata.">
-          <ReadonlyValue>{connectionRows[5][1]}</ReadonlyValue>
-        </SettingRow>
-      </SettingsCard>
-      <SettingsCard title="Profile scan">
-        <StatGrid items={settingsProfileStats} />
-        <SettingRow label="Rescan Orca profiles" description="Placeholder action only.">
-          <MockButton>Rescan profiles</MockButton>
-        </SettingRow>
-        <SettingRow label="Open OrcaSlicer after generating 3MF" description="Future convenience action after export.">
-          <Toggle checked />
-        </SettingRow>
-        <LockNote>AutoSlicer reads Orca profiles but does not overwrite your original OrcaSlicer profiles.</LockNote>
       </SettingsCard>
     </>
   );

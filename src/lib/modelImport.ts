@@ -24,7 +24,6 @@ export type ImportedModel = {
   dimensionsMm: [number, number, number];
   triangleCount: number;
   meshCount: number;
-  exceedsBuildPlate: boolean;
   warnings: string[];
 };
 
@@ -82,16 +81,8 @@ export async function importModelFile(file: File): Promise<ImportedModel> {
   }
 
   const dimensionsMm: [number, number, number] = [sourceSize.x, sourceSize.z, sourceSize.y];
-  const exceedsBuildPlate = sourceSize.x > buildPlateSizeMm || sourceSize.z > buildPlateSizeMm;
+  // Build-volume warnings are evaluated in the viewer against the selected Orca profile.
   const warnings: string[] = [];
-
-  if (exceedsBuildPlate) {
-    warnings.push("Model extends beyond the 256 x 256 mm build area.");
-  }
-
-  if (sourceSize.y > buildPlateSizeMm) {
-    warnings.push("Model height exceeds the current 256 mm viewer height reference.");
-  }
 
   modelRoot.scale.setScalar(sceneUnitsPerMm);
   modelRoot.updateMatrixWorld(true);
@@ -112,7 +103,6 @@ export async function importModelFile(file: File): Promise<ImportedModel> {
     dimensionsMm,
     triangleCount,
     meshCount,
-    exceedsBuildPlate,
     warnings
   };
 }

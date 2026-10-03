@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
-import { Check, ChevronDown, Circle, Lock, SendHorizontal } from "lucide-react";
+import { Check, ChevronDown, Circle, Lock, SendHorizontal, type LucideIcon } from "lucide-react";
 import type { SelectOption, StatusTone, TableColumn, TableRow } from "../types";
 
 export function StatusChip({ tone, children }: { tone: StatusTone; children: ReactNode }) {
@@ -13,7 +13,7 @@ export function ToolbarButton({
   disabled = false,
   onClick
 }: {
-  icon?: React.ComponentType<{ size?: number }>;
+  icon?: LucideIcon;
   label: string;
   active?: boolean;
   disabled?: boolean;

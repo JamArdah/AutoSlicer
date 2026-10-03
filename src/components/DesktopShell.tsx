@@ -6,6 +6,7 @@ import { MockUIProvider } from "./MockUI";
 import { RightToolRail } from "./RightToolRail";
 import { TopToolbar } from "./TopToolbar";
 import { WorkflowBar } from "./WorkflowBar";
+import { OrcaProvider } from "./OrcaContext";
 
 export function DesktopShell({
   activePage,
@@ -16,10 +17,11 @@ export function DesktopShell({
   onNavigate: (page: PageId) => void;
   children: ReactNode;
 }) {
-  const fullWorkspacePage = activePage === "settings" || activePage === "history";
+  const fullWorkspacePage = activePage === "settings" || activePage === "history" || activePage === "connect-orca";
 
   return (
     <MockUIProvider>
+      <OrcaProvider>
       <ModelProjectProvider>
         <div className="desktop-shell">
           <TopToolbar activePage={activePage} onNavigate={onNavigate} />
@@ -33,6 +35,7 @@ export function DesktopShell({
           </div>
         </div>
       </ModelProjectProvider>
+      </OrcaProvider>
     </MockUIProvider>
   );
 }
