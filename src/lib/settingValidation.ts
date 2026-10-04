@@ -78,11 +78,10 @@ export function validateSetting(entry: RegistryEntry, value: unknown, printer: R
     else if (rule === 'printer_ratio') {
       const limit = entry.printer_limit;
       const source = limit ? printer[limit.key] : undefined;
-      const scalar = Array.isArray(source) && source.length === 1 ? source[0] : source;
-      let reference = NaN;
-      try { reference = typeof scalar === 'number' ? scalar : typeof scalar === 'string' ? decimal(scalar) : NaN; } catch { /* Missing/invalid printer limits fail closed. */ }
-      if (!limit || !Number.isFinite(reference) || reference <= 0 || typeof value !== 'number') errors.push('Required printer limit is unavailable.');
-      else if ((limit.min_ratio != null && value < reference * limit.min_ratio - 1e-9) || (limit.max_ratio != null && value > reference * limit.max_ratio + 1e-9)) errors.push(`Outside registry limits for printer ${limit.key}.`);
+      const sources = Array.isArray(source) ? source : [source];
+      const references = sources.map(scalar => { try { return typeof scalar === 'number' ? scalar : typeof scalar === 'string' ? decimal(scalar) : NaN; } catch { return NaN; } });
+      if (!limit || !references.length || references.some(r => !Number.isFinite(r) || r <= 0) || typeof value !== 'number') errors.push('Required printer limit is unavailable.');
+      else if (references.some(reference => (limit.min_ratio != null && value < reference * limit.min_ratio - 1e-9) || (limit.max_ratio != null && value > reference * limit.max_ratio + 1e-9))) errors.push(`Outside registry limits for one or more printer nozzles (${limit.key}).`);
     } else if (!['must_be_percent', 'must_be_boolean', 'must_be_non_negative'].includes(rule)) errors.push(`Unsupported validation rule: ${rule}.`);
   }
   return { valid: errors.length === 0, errors, warnings };

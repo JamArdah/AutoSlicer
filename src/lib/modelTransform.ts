@@ -1,6 +1,18 @@
 import { Box3, Euler, Quaternion, Vector3 } from 'three';
 import { plateSurfaceSceneY, sceneUnitsPerMm, type ImportedModel, type ModelTransform } from './modelImport.ts';
 
+export function transformFromHandle(base: ModelTransform, mode: string, startPosition: Vector3, position: Vector3, rotation: Quaternion, scale: Vector3, uniform: boolean): ModelTransform {
+  const next: ModelTransform = { position: [...base.position], rotation: [...base.rotation], scale: [...base.scale] };
+  if (mode === 'translate') next.position = base.position.map((v, i) => v + (position.getComponent(i) - startPosition.getComponent(i)) / sceneUnitsPerMm) as ModelTransform['position'];
+  if (mode === 'rotate') { const euler = new Euler().setFromQuaternion(rotation, 'XYZ'); next.rotation = [euler.x, euler.y, euler.z].map(v => v * 180 / Math.PI) as ModelTransform['rotation']; }
+  if (mode === 'scale') {
+    const factors = scale.toArray().map((v, i) => v * 100 / base.scale[i]);
+    const ratio = factors.reduce((a, b) => Math.abs(b - 1) > Math.abs(a - 1) ? b : a, 1);
+    next.scale = base.scale.map((v, i) => v * (uniform ? ratio : factors[i])) as ModelTransform['scale'];
+  }
+  return next;
+}
+
 export function applyModelTransform(model: ImportedModel, transform: ModelTransform): ImportedModel {
   if (![...transform.position, ...transform.rotation, ...transform.scale].every(Number.isFinite)) {
     throw new Error('Enter a finite number for every transform value.');

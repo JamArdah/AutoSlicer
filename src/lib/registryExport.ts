@@ -1,6 +1,7 @@
 import type { RegistryEntry, SettingRegistry } from './settingRegistry.ts';
 import { evaluateRecommendations, type ManualOverride, type Recommendation } from './settingValidation.ts';
-const reservedProjectKeys = new Set(['name', 'printer_settings_id', 'print_settings_id', 'filament_settings_id', 'filament_ids', 'curr_bed_type', 'filament_colour', 'extruder_printable_height', 'nozzle_diameter']);
+import { projectMappingKeys } from './filamentSettings.ts';
+const reservedProjectKeys = new Set([...projectMappingKeys, 'extruder_printable_height', 'nozzle_diameter']);
 export function decodeOrcaValue(entry: RegistryEntry, value: unknown): unknown {
   if (entry.orca_format === 'single-string-list') {
     if (!Array.isArray(value) || value.length !== 1) throw new Error(`Unsupported profile value shape for ${entry.orca_key}.`);
@@ -32,7 +33,7 @@ export function encodeOrcaValue(entry: RegistryEntry, value: unknown): unknown {
   throw new Error(`Missing project formatter for ${entry.orca_key}.`);
 }
 export type ExportValidation = { registry: SettingRegistry; overrides: ManualOverride[]; recommendations: Recommendation[]; deep: boolean; triggers: string[]; orcaVersion: string };
-export function validatedProjectSettings(base: Record<string, unknown>, printer: Record<string, unknown>, input: ExportValidation) {
+export function validatedProjectSettings(base: Record<string, unknown>, printer: Record<string, unknown>, input: ExportValidation, protectedKeys = reservedProjectKeys) {
   const { registry } = input;
   if (registry.testOnly) throw new Error('Synthetic settings cannot be applied to a real Orca export.');
   if (!registry.supportedVersions.includes(input.orcaVersion)) throw new Error('The registry does not support this selected Orca version.');
@@ -42,7 +43,7 @@ export function validatedProjectSettings(base: Record<string, unknown>, printer:
   const settings = structuredClone(base);
   for (const entry of registry.entries) {
     if (JSON.stringify(review.settings[entry.orca_key]) === JSON.stringify(typed[entry.orca_key])) continue;
-    if (reservedProjectKeys.has(entry.orca_key)) throw new Error(`This project identity cannot be optimized: ${entry.orca_key}.`);
+    if (reservedProjectKeys.has(entry.orca_key) || protectedKeys.has(entry.orca_key) || entry.profile_scope !== 'process') throw new Error(`This printer, filament or project setting cannot be optimized: ${entry.orca_key}.`);
     settings[entry.orca_key] = encodeOrcaValue(entry, review.settings[entry.orca_key]);
   }
   return { settings, review };

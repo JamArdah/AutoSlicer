@@ -40,18 +40,7 @@ async fn save_3mf(app: tauri::AppHandle, file_name: String, data: Vec<u8>, app_p
             return Err("Choose an export folder outside the selected Orca installation and configuration.".into());
         }
         let path = directory.join(path.file_name().ok_or("Invalid export filename.")?);
-        let temporary = directory.join(format!(".autoslicer-{}-{}.tmp", std::process::id(),
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|_| "Clock error.")?.as_nanos()));
-        let result = (|| {
-            let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(&temporary)
-                .map_err(|_| "Could not create the project in this folder.".to_string())?;
-            file.write_all(&data).and_then(|_| file.sync_all()).map_err(|_| "Could not finish writing the project.".to_string())?;
-            drop(file);
-            std::fs::rename(&temporary, &path).map_err(|_| "Could not save the project. The destination may be open or read-only.".to_string())?;
-            Ok::<(), String>(())
-        })();
-        if result.is_err() { let _ = std::fs::remove_file(&temporary); }
-        result?;
+        project_storage::write_project(&path, &data)?;
         app.state::<SavedProjects>().0.lock().map_err(|_| "Saved-project tracking failed.")?.insert(path.clone());
         Ok(Some(path.to_string_lossy().into_owned()))
     }).await.map_err(|_| "The project save stopped unexpectedly.".to_string())?

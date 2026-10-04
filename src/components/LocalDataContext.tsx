@@ -1,3 +1,4 @@
+import { Modal } from './Modal';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { checkPreferences, defaultPreferences, listRecords, putRecord, deleteRecord, policyVersion, type Preferences, type LibraryRecord } from '../lib/localData';
@@ -55,5 +56,5 @@ export function PrivacyGate({ children }: { children: ReactNode }) {
   if (!ready) return <main className="local-setup"><p>Reading local AutoSlicer data…</p></main>;
   if (!accepted && !entered) return <main className="local-setup"><h1>Welcome to AutoSlicer</h1><h2>Privacy & AI Data Use</h2><PrivacyControls setup/></main>;
   return <><div className="consent-workspace" {...(!accepted ? { inert: '' } : {})}>{children}</div>
-    {!accepted && <div className="mock-modal-backdrop"><section className="mock-modal local-report" role="dialog" aria-modal="true" aria-label="Review privacy agreement"><h2>Privacy agreement withdrawn</h2><p>Your current project is retained. Review the choices to resume.</p><PrivacyControls setup/></section></div>}</>;
+    {!accepted && <Modal label="Review privacy agreement"><section className="mock-modal local-report"><header className="mock-modal__header"><h2>Privacy agreement withdrawn</h2></header><div className="mock-modal__body"><p>Your current project is retained. Review the choices to resume.</p><PrivacyControls setup/></div></section></Modal>}</>;
 }

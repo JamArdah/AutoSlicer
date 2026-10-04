@@ -1,26 +1,30 @@
 import { useState } from 'react';
 import { useValidation } from './ValidationContext';
 import { displaySettingValue } from '../lib/settingValidation';
-import { useModelProject, useProjectInput } from './ModelProjectContext';
+import { useModelProject } from './ModelProjectContext';
+import { useOrca } from './OrcaContext';
+import { canonicalGoal, recommendationDescription } from '../lib/workflow';
 
 export function RecommendationReview() {
-  const { registry, registryError, review: liveReview, runMock } = useValidation();
-  const { historicalReview } = useModelProject();
+  const { registry, registryError, review: result, fingerprint, runMock } = useValidation();
+  const liveReview = result?.fingerprint === fingerprint ? result : null;
+  const { historicalReview, inputs, setInputs } = useModelProject();
+  const orca = useOrca();
   const review = liveReview ?? historicalReview;
-  const [description, setDescription] = useProjectInput('reviewGoal');
-  const [deep, setDeep] = useProjectInput('reviewDeep');
+  const description = inputs.description;
+  const deep = inputs.aiPassType !== 'Standard Optimization';
   const [error, setError] = useState('');
   if (!registry) return <p role="alert">Registry unavailable: {registryError}</p>;
   return <section className="validation-workspace" aria-label="Recommendation validation review">
     <p>{registry.testOnly ? 'Offline MockProvider evaluates synthetic test settings. Accepted changes affect this preview only.' : 'Offline recommendations use registry common values. Review them before enabling validated changes in the export dialog. This is not model-specific AI optimization.'}</p>
-    <label>Test print goal<input aria-label="Test print goal" value={description} onChange={event => setDescription(event.target.value)}/></label>
-    <label className="validation-checkbox"><input type="checkbox" checked={deep} onChange={event => setDeep(event.target.checked)}/>Deep test pass (includes registry conditional/advanced tiers)</label>
-    <button type="button" onClick={() => { try { runMock(description, deep, []); setError(''); } catch (reason) { setError(String(reason)); } }}>Run offline mock review</button>
+    <label>Print goal<input aria-label="Print goal" maxLength={16000} value={description} onChange={event => setInputs(current => ({ ...current, description: event.target.value }))}/></label>
+    <label className="validation-checkbox"><input type="checkbox" checked={deep} onChange={event => setInputs(current => ({ ...current, aiPassType: event.target.checked ? 'Deep Pass' : 'Standard Optimization' }))}/>Deep offline pass (includes registry conditional/advanced tiers)</label>
+    <button type="button" onClick={() => { try { runMock(recommendationDescription(inputs, orca.filament?.material.join(', ') || ''), deep, inputs.selectedPresets.map(canonicalGoal).includes('Best Surface Finish') ? ['surface_quality_priority'] : []); setError(''); } catch (reason) { setError(String(reason)); } }}>Run offline mock review</button>
     {error && <p role="alert">{error}</p>}
     {!liveReview && historicalReview && <p role="status">Historical review from {historicalReview.savedAt} · registry {historicalReview.registryVersion}. These results have not been revalidated for the current model, profiles, or overrides. Run again before using them.</p>}
     {!review && <p role="status">Run a review to see accepted, rejected, and skipped settings. Model, profile, or override changes clear the previous result.</p>}
     {review && <>
-      <p role="status">Results for: {review.description || 'No test goal'} · {review.deep ? 'Deep test pass' : 'Standard test pass'}. Run again to use edited inputs.</p>
+      <p role="status">Results for: {review.description || 'No print goal'} · {review.deep ? 'Deep offline pass' : 'Standard offline pass'}.</p>
       {review.overrideErrors.map(text => <p className="project-export__error" role="alert" key={text}>{text}</p>)}
       <div className="validation-review-rows">{review.rows.map((row, index) => <article key={`${row.key}:${index}`} data-status={row.status}>
         <header><strong>{registry.byKey.get(row.key)?.display_name ?? row.key}</strong><span>{row.status} · {row.tier ?? 'unregistered'}</span></header>

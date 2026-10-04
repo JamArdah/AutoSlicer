@@ -32,11 +32,15 @@ test('read-only scanner resolves cached/user inheritance and rejects unsafe or i
   try {
     await file('OrcaSlicer/orca-slicer.exe', 'Synthetic scanner fixture; never executed.');
     await mkdir(configPath);
+    await file('config/OrcaSlicer.conf', JSON.stringify({ models: [{ model: 'Fixture printer', nozzle_diameter: '0.6', vendor: 'Test' }], filaments: ['PLA'], presets: { machine: 'My Printer' }, orca_presets: [{ machine: 'My Printer', filament: 'PLA', filament_01: 'Active second', filament_colors: '#112233,#445566', process: 'Standard', curr_bed_type: '4' }], private_choices: { '': 'valid-empty-key' }, access_code: 'private-fixture-value' }) + '\n# Orca footer');
     const system = 'OrcaSlicer/resources/profiles/Test';
     await json(`${system}/machine/base.json`, { name: 'base', type: 'machine', instantiation: 'false', printable_area: ['-10x-20', '190x-20', '190x80', '-10x80'], printable_height: '180', nozzle_diameter: ['0.4'], mystery_setting: ['keep me'] });
-    await json('config/system/Test/machine/base.json', { name: 'base', type: 'machine', instantiation: 'false', printable_area: ['-10x-20', '190x-20', '190x80', '-10x80'], printable_height: '210', nozzle_diameter: ['0.6'], mystery_setting: ['keep me'] });
+    await json('config/system/Test/machine/base.json', { name: 'base', type: 'machine', instantiation: 'false', printer_model: 'Fixture printer', printable_area: ['-10x-20', '190x-20', '190x80', '-10x80'], printable_height: '210', nozzle_diameter: ['0.6'], mystery_setting: ['keep me'] });
     await json(`${system}/machine/Printer.json`, { name: 'Printer', type: 'machine', instantiation: 'true', inherits: 'base' });
+    await json(`${system}/machine/Other.json`, { name: 'Other Printer', type: 'machine', instantiation: 'true', printer_model: 'Disabled model', inherits: 'base' });
+    await json(`${system}/filament/Disabled.json`, { name: 'Disabled filament', type: 'filament', instantiation: 'true', compatible_printers: ['My Printer'], filament_type: ['ABS'] });
     const userId = await json('config/user/account/machine/My Printer.json', { name: 'My Printer', inherits: 'Printer', printable_height: '190' });
+    await json('config/user/old-account/machine/Old Printer.json', { name: 'Old Printer', inherits: 'Printer', printable_height: '190' });
     await json(`${system}/filament/PLA.json`, { name: 'PLA', type: 'filament', instantiation: 'true', compatible_printers: ['My Printer'], filament_type: ['PLA'], textured_plate_temp: ['60'] });
     await json(`${system}/process/Standard.json`, { name: 'Standard', type: 'process', instantiation: 'true', layer_height: '0.2', compatible_printers: ['My Printer'] });
     await json(`${system}/process/Missing.json`, { name: 'Missing', type: 'process', instantiation: 'true', inherits: 'absent' });
@@ -49,13 +53,15 @@ test('read-only scanner resolves cached/user inheritance and rejects unsafe or i
     const printer = scan.profiles.find(p => p.id === userId);
     assert.deepEqual(printer.buildVolume, { width: 200, depth: 100, height: 190, minX: -10, minY: -20, polygon: [[-10,-20],[190,-20],[190,80],[-10,80]] });
     assert.deepEqual(printer.nozzleDiameters, ['0.6']);
+    assert.deepEqual(printer.compatibilitySettings.nozzle_diameter, ['0.6']);
     assert.equal(printer.issue, null);
     assert.equal(printer.account, 'account');
     assert.deepEqual(printer.chain, ['base', 'Printer']);
-    assert.deepEqual(scan.profiles.filter(p => p.scope === 'process').map(p => p.name), ['Bad inherit', 'Cycle A', 'Missing', 'Standard']);
-    assert.match(scan.profiles.find(p => p.name === 'Missing').issue, /Missing or ambiguous/);
-    assert.match(scan.profiles.find(p => p.name === 'Cycle A').issue, /cycle/i);
-    assert.match(scan.profiles.find(p => p.name === 'Bad inherit').issue, /Unsupported inheritance/);
+    assert.deepEqual(scan.profiles.filter(p => p.scope === 'process').map(p => p.name), ['Standard']);
+    assert.equal(JSON.stringify(scan).includes('private-fixture-value'), false);
+    assert.deepEqual(scan.current, { machine: 'My Printer', filament: 'PLA', process: 'Standard', curr_bed_type: '4' });
+    assert.equal(scan.profiles.some(p => ['Other Printer', 'Disabled filament', 'Old Printer'].includes(p.name)), false);
+    for (const [name, pattern] of [['Missing', /Missing or ambiguous/], ['Cycle A', /cycle/i], ['Bad inherit', /Unsupported inheritance/]]) await assert.rejects(readOrca({ action: 'resolve', appPath, configPath, ids: [path.join(root, system, 'process', `${name}.json`)] }), pattern);
     assert.equal(scan.warnings.length, 1);
     assert.deepEqual(scan.profiles.find(p => p.name === 'PLA').bedKeys, ['textured_plate_temp']);
     const resolved = await readOrca({ action: 'resolve', appPath, configPath, ids: [userId] });

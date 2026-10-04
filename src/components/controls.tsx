@@ -222,12 +222,13 @@ export function PromptBox({
 
   return (
     <form className="prompt-box" onSubmit={handleSubmit}>
-      <button type="button" aria-label="Add mock attachment" onClick={onAttach}>+</button>
+      <button type="button" aria-label="Print goals and options" onClick={onAttach}>+</button>
       <input
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         aria-label="Describe what this print is for"
+        maxLength={16000}
       />
       <button type="submit" aria-label="Send mock prompt" disabled={!value.trim()}>
         <SendHorizontal size={15} />

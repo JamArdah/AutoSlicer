@@ -9,8 +9,11 @@ import { unknownSettings } from '../lib/settingRegistry';
 import { encodeProject } from '../lib/projectFile';
 import { useLocalData } from './LocalDataContext';
 import { useValidation } from './ValidationContext';
+import { Modal } from './Modal';
+import { geometryIssue, placementIssue } from '../lib/modelLimits';
+import { reviewInputStamp } from '../lib/workflow';
 
-const ProjectExportContext = createContext<{ openExport: (onLaunch?: () => void) => void } | null>(null);
+const ProjectExportContext = createContext<{ openExport: (onLaunch?: () => void) => void; exported: boolean; busy: boolean; issues: string[] } | null>(null);
 
 export function ProjectExportProvider({ children }: { children: ReactNode }) {
   const { importedModel, importStatus, inputs, historicalReview } = useModelProject();
@@ -23,11 +26,22 @@ export function ProjectExportProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [saved, setSaved] = useState<{ path: string; appPath: string; stamp: string } | null>(null);
+  const [exportedStamp, setExportedStamp] = useState('');
   const busyRef = useRef(false);
   const onLaunchRef = useRef<(() => void) | undefined>();
-  const stamp = JSON.stringify([importedModel?.id, importedModel?.revision, inputs, selection, resolved, catalog?.appPath, orcaVersion, validation.fingerprint, applyChanges]);
+  const stamp = JSON.stringify([importedModel?.id, importedModel?.revision, reviewInputStamp(inputs), selection, resolved, catalog?.appPath, orcaVersion, validation.fingerprint, applyChanges]);
   useEffect(() => { setSaved(null); setMessage(''); setError(null); }, [stamp]);
-  const canSave = ready && !!importedModel && importStatus === 'ready';
+  useEffect(() => { if (!validation.registry || validation.registry.testOnly) setApplyChanges(false); }, [validation.registry]);
+  const orca = useOrca();
+  const issues = [!importedModel ? 'Import a model in Project.' : '', importStatus === 'loading' ? 'Wait for model import to finish.' : '',
+    importedModel && !inputs.orientationConfirmed ? 'Confirm the current model orientation in Project.' : '',
+    !ready ? orca.setupIssue || (orca.resolving ? 'Wait for your selected profiles to load.' : 'Choose a compatible filament, process, and bed in Orca setup.') : '',
+    importedModel ? geometryIssue(importedModel) : '', importedModel && buildVolume ? placementIssue(importedModel, buildVolume) : '',
+    !applyChanges && validation.registry && !validation.registry.testOnly && validation.overrides.length ? 'Enable validated changes to enforce your real Manual Overrides.' : '',
+    applyChanges && (!validation.registry || validation.registry.testOnly || validation.review?.fingerprint !== validation.fingerprint) ? 'Run a fresh review with a production registry before applying changes.' : '',
+    applyChanges && validation.registry && !validation.registry.supportedVersions.includes(orcaVersion) ? 'Confirm an Orca version supported by this registry in Orca setup.' : '',
+    applyChanges && validation.review?.overrideErrors.length ? 'Fix the invalid Manual Overrides listed in the review before exporting.' : ''].filter(Boolean);
+  const canSave = !issues.length;
 
   function openExport(onLaunch?: () => void) {
     onLaunchRef.current = onLaunch;
@@ -60,7 +74,7 @@ export function ProjectExportProvider({ children }: { children: ReactNode }) {
             dimensions: importedModel!.dimensionsMm, transform: importedModel!.transform, presets: inputs.selectedPresets,
             depth: inputs.aiPassType, analysisMode: local.preferences.analysisMode, provider: 'Offline MockProvider / base export', model: null,
             credits: null, path, overrides: validation.overrides, overrideApplication: applyChanges ? 'Production registry changes revalidated and applied' : 'Base export; no test keys applied',
-            review: exportedSettings.validationReport ?? historicalReview, compatibilityAdjustments: exportedSettings.compatibilityAdjustments,
+            review: exportedSettings.validationReport, previewReview: historicalReview, compatibilityAdjustments: exportedSettings.compatibilityAdjustments,
             registryVersion: registry?.version ?? null, orcaVersion: orcaVersion || null,
             unknownKeys: registry ? unknownSettings(registry, exportedSettings.settings) : Object.keys(exportedSettings.settings),
             lessons: local.preferences.useLessons ? local.records.filter(r => r.kind === 'lesson' && r.enabled).map(r => r.lesson) : []
@@ -69,14 +83,14 @@ export function ProjectExportProvider({ children }: { children: ReactNode }) {
       }
       if (isTauri()) {
         const path = await invoke<string | null>('save_3mf', { fileName, data: Array.from(data), appPath: catalog.appPath, configPath: catalog.configPath });
-        if (path) { setSaved({ path, appPath: catalog.appPath, stamp }); setMessage('Project saved. You can now open it in OrcaSlicer.'); await recordExport(path); }
+        if (path) { setSaved({ path, appPath: catalog.appPath, stamp }); setExportedStamp(stamp); setMessage('3MF saved. Open it in OrcaSlicer. Save Project separately to keep editable AutoSlicer work.'); await recordExport(path); }
         else setMessage('Save cancelled.');
       } else {
         const url = URL.createObjectURL(new Blob([new Uint8Array(data).buffer], { type: 'application/vnd.ms-package.3dmanufacturing-3dmodel+xml' }));
         const anchor = document.createElement('a'); anchor.href = url; anchor.download = fileName;
         document.body.append(anchor); anchor.click(); anchor.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 60000);
-        setMessage('Download requested. Open the downloaded project in OrcaSlicer to review it.');
+        setExportedStamp(stamp); setMessage('3MF download requested. Open it in OrcaSlicer. Save Project separately to keep editable AutoSlicer work.');
         await recordExport(null);
       }
     } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); setMessage(''); }
@@ -94,22 +108,22 @@ export function ProjectExportProvider({ children }: { children: ReactNode }) {
     finally { busyRef.current = false; setBusy(false); }
   }
 
-  return <ProjectExportContext.Provider value={{ openExport }}>
+  return <ProjectExportContext.Provider value={{ openExport, exported: exportedStamp === stamp, busy, issues }}>
     {children}
-    {visible && <div className="mock-modal-backdrop" role="presentation">
+    {visible && <Modal label="Export Orca project" onClose={busy ? undefined : () => setVisible(false)}>
       <section className="mock-modal project-export" role="dialog" aria-modal="true" aria-labelledby="export-title">
-        <header className="mock-modal__header"><h2 id="export-title">Export base project</h2>
+        <header className="mock-modal__header"><h2 id="export-title">Export Orca project</h2>
           <button type="button" aria-label="Close export" disabled={busy} onClick={() => setVisible(false)}><X size={16}/></button></header>
         <div className="mock-modal__body">
-          <p>Creates an experimental, single-plate Orca project using your model’s current placement and selected base profiles, with project compatibility formatting. Test-registry recommendations and Manual Overrides are preview-only and are not applied to this export.</p>
+          <p>Create a single-plate, single-filament Orca project using your current model placement and selected base profiles. Orca compatibility remains experimental.</p>
+          {validation.registry?.testOnly && <p>Synthetic test recommendations and overrides are preview-only. They will not change this 3MF.</p>}
           <label className="validation-checkbox"><input type="checkbox" checked={applyChanges} disabled={!validation.registry || validation.registry.testOnly} onChange={e => setApplyChanges(e.target.checked)}/>Apply validated offline recommendations and real Manual Overrides (requires a production registry and fresh review)</label>
-          <p>The corrected test project opens successfully in OrcaSlicer 2.4.2. Compatibility with other models and setups still needs verification.</p>
           <dl><dt>Model</dt><dd>{importedModel?.fileName ?? 'Import a model first'}</dd>
             <dt>Printer</dt><dd>{printer?.name ?? 'Choose Orca setup'}</dd>
             <dt>Filament</dt><dd>{filament?.name ?? 'Choose a filament'}</dd>
             <dt>Process</dt><dd>{process?.name ?? 'Choose a process'}</dd>
             <dt>Bed</dt><dd>{bedLabels[selection.bed] ?? 'Choose a bed surface'}</dd></dl>
-          {!canSave && <p role="status">Import a model and finish loading all selections in Orca setup to enable saving.</p>}
+          {!!issues.length && <div className="export-next-steps" role="status"><strong>Before you export</strong><ul>{issues.map(issue => <li key={issue}>{issue}</li>)}</ul><div className="local-actions">{[['Project', 'new-project'], ['Orca setup', 'connect-orca'], ['Manual Overrides', 'manual-overrides'], ['Registry settings', 'settings']].map(([label, target]) => <button key={target} onClick={() => { setVisible(false); window.location.hash = target; }}>Go to {label}</button>)}</div></div>}
           <p>All imported meshes use the selected single filament. Review supports, bed exclusions, fit, and compatibility in Orca.</p>
           {!isTauri() && <p>The browser can download the project. Direct opening in Orca requires the Windows desktop app.</p>}
           {saved && saved.stamp === stamp && <p className="project-export__path">{saved.path}</p>}
@@ -121,7 +135,7 @@ export function ProjectExportProvider({ children }: { children: ReactNode }) {
           <button className="mock-modal__button" type="button" disabled={busy || !saved || saved.stamp !== stamp || !isTauri()} onClick={launch}>Open in OrcaSlicer</button>
         </footer>
       </section>
-    </div>}
+    </Modal>}
   </ProjectExportContext.Provider>;
 }
 

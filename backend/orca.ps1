@@ -44,6 +44,10 @@ function Get-OrcaPaths($Request) {
 }
 
 function Read-OrcaCatalog($Paths) {
+    Add-Type -AssemblyName System.Web.Extensions
+    $parser = [Web.Script.Serialization.JavaScriptSerializer]::new()
+    $parser.MaxJsonLength = 4MB
+    $parser.RecursionLimit = 100
     $entries = [Collections.Generic.List[object]]::new()
     $warnings = [Collections.Generic.List[string]]::new()
     # Cached system profiles supersede installed defaults; accounts stay separate.
@@ -74,8 +78,8 @@ function Read-OrcaCatalog($Paths) {
                 if ($scope.Count -eq 0) { continue }
                 try {
                     if ($file.Length -gt 4MB) { throw 'profile exceeds the 4 MB read limit' }
-                    $raw = [IO.File]::ReadAllText($file.FullName) | ConvertFrom-Json
-                    if ($raw -is [array] -or $null -eq $raw -or $raw -isnot [pscustomobject]) { throw 'expected a JSON object' }
+                    $raw = $parser.DeserializeObject([IO.File]::ReadAllText($file.FullName))
+                    if ($raw -isnot [Collections.IDictionary]) { throw 'expected a JSON object' }
                     $name = [string](Get-Field $raw 'name')
                     if (-not $name) { $name = $file.BaseName }
                     $kind = [string](Get-Field $raw 'type')
@@ -112,9 +116,7 @@ function Resolve-OrcaProfile($Entry, $Catalog, [string[]]$Stack = @()) {
     if ($Stack -contains $Entry.id -or $Stack.Count -ge 64) { throw "Inheritance cycle or excessive depth in '$($Entry.name)'." }
     $settings = @{}
     $chain = @()
-    $parentProperty = $Entry.raw.PSObject.Properties['inherits']
-    $parentName = $null
-    if ($null -ne $parentProperty) { $parentName = $parentProperty.Value }
+    $parentName = $Entry.raw['inherits']
     if ($null -ne $parentName -and $parentName -isnot [string]) { throw "Unsupported inheritance format in '$($Entry.name)'." }
     if ($parentName) {
         $matches = @($Catalog.byName["$($Entry.scope)|$parentName"] | Where-Object { $_ -and $_.id -ne $Entry.id })
@@ -130,7 +132,7 @@ function Resolve-OrcaProfile($Entry, $Catalog, [string[]]$Stack = @()) {
         foreach ($key in $parent.settings.Keys) { $settings[$key] = $parent.settings[$key] }
         $chain = @($parent.chain) + @($matches[0].name)
     }
-    foreach ($property in $Entry.raw.PSObject.Properties) { $settings[$property.Name] = $property.Value }
+    foreach ($key in $Entry.raw.Keys) { $settings[$key] = $Entry.raw[$key] }
     $resolved = @{ settings = $settings; chain = $chain }
     $Catalog.cache[$Entry.id] = $resolved
     return $resolved
@@ -153,6 +155,54 @@ function Get-BuildVolume($Settings) {
     if (-not [double]::TryParse($heightText, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$height) -or $height -le 0 -or $height -gt 10000) { return $null }
     if ($width -le 0 -or $depth -le 0 -or $width -gt 10000 -or $depth -gt 10000) { return $null }
     return @{ width = $width; depth = $depth; height = $height; minX = $minX; minY = $minY; polygon = $points }
+}
+
+function Read-OrcaChoices($Paths, $Catalog) {
+    # Project only preset choices. Never return the rest of this file (credentials/devices).
+    $path = Join-Path $Paths.configPath 'OrcaSlicer.conf'
+    $result = @{ models = @(); filaments = @(); current = @{ machine = ''; filament = ''; process = ''; curr_bed_type = '' }; currentFilaments = @(); currentColors = @(); available = $false; account = '' }
+    try {
+        $file = Get-Item -LiteralPath $path
+        if ($file.Length -gt 4MB -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Invalid choices file.' }
+        $text = [IO.File]::ReadAllText($path)
+        # Orca appends comment-only lines after the JSON document.
+        # Windows PowerShell's ConvertFrom-Json rejects Orca's valid empty object keys.
+        # The .NET dictionary parser accepts them without interpreting any content.
+        Add-Type -AssemblyName System.Web.Extensions
+        $parser = [Web.Script.Serialization.JavaScriptSerializer]::new()
+        $parser.MaxJsonLength = 4MB
+        $parser.RecursionLimit = 100
+        $config = $parser.DeserializeObject(($text -replace '(?m)^\s*#.*$', ''))
+        $result.models = @(Get-Field $config 'models')
+        $result.filaments = @(Get-Field $config 'filaments' | Where-Object { $_ -is [string] })
+        $presets = Get-Field $config 'presets'
+        $machine = [string](Get-Field $presets 'machine')
+        $bundles = @(Get-Field $config 'orca_presets' | Where-Object { (Get-Field $_ 'machine') -eq $machine })
+        $bundle = $(if ($bundles.Count -eq 1) { $bundles[0] } else { $presets })
+        foreach ($key in @('machine', 'filament', 'process', 'curr_bed_type')) { $result.current[$key] = [string](Get-Field $bundle $key) }
+        $result.current.machine = $machine
+        $selectedFilaments = [Collections.Generic.List[string]]::new()
+        if ($result.current.filament) { $selectedFilaments.Add($result.current.filament) }
+        for ($slotIndex = 1; $slotIndex -lt 64; $slotIndex++) {
+            $slotKey = 'filament_{0:D2}' -f $slotIndex
+            $slotName = [string](Get-Field $bundle $slotKey)
+            if (-not $slotName) { break }
+            $selectedFilaments.Add($slotName)
+        }
+        $result.currentFilaments = @($selectedFilaments)
+        $result.currentColors = @(([string](Get-Field $bundle 'filament_colors')) -split ',' | Where-Object { $_ -match '^#[0-9a-fA-F]{6}$' })
+        $accounts = @($Catalog.entries | Where-Object { $_.source -eq 'user' -and $_.scope -eq 'machine' -and $_.name -eq $machine } | ForEach-Object { $_.account } | Select-Object -Unique)
+        $accountMatched = $accounts.Count -gt 0
+        foreach ($scope in @('filament', 'process')) {
+            $matches = @($Catalog.entries | Where-Object { $_.source -eq 'user' -and $_.scope -eq $scope -and $_.name -eq $result.current[$scope] } | ForEach-Object { $_.account } | Select-Object -Unique)
+            if ($matches.Count -gt 0) { $accounts = $(if ($accountMatched) { @($accounts | Where-Object { $matches -contains $_ }) } else { $matches }); $accountMatched = $true }
+        }
+        $accounts = @($accounts)
+        if ($accounts.Count -eq 1) { $result.account = $accounts[0] }
+        elseif ($accounts.Count -gt 1) { $Catalog.warnings.Add('Current presets match more than one Orca account. User choices retain their account labels so you can identify them.') }
+        $result.available = $true
+    } catch { $Catalog.warnings.Add('Orca enabled preset choices could not be read. Only your saved user presets are shown. Open Orca, select your printers and filaments, then rescan.') }
+    return $result
 }
 
 function Invoke-OrcaRequest($Request) {
@@ -194,13 +244,40 @@ function Invoke-OrcaRequest($Request) {
             compatibilityCondition = [string](Get-Field $settings 'compatible_printers_condition')
             nozzleDiameters = @(Get-Field $settings 'nozzle_diameter' | Where-Object { $_ })
             material = @(Get-Field $settings 'filament_type' | Where-Object { $_ })
+            printerModel = [string](Get-Field $settings 'printer_model')
+            compatibilitySettings = @{ printer_model = $settings['printer_model']; nozzle_diameter = $settings['nozzle_diameter']; printer_notes = $settings['printer_notes']; printer_vendor = $settings['printer_vendor'] }
             bedKeys = $beds; buildVolume = $volume; chain = $chain; issue = $issue
         })
     }
     if ($profiles.Count -eq 0) { throw 'No usable profile files found. Check the installation and configuration folders.' }
+    $choices = Read-OrcaChoices $paths $catalog
+    $machines = @($profiles | Where-Object {
+        if ($_.scope -ne 'machine') { return $false }
+        if ($_.source -eq 'user' -and $choices.account -and $_.account -ne $choices.account) { return $false }
+        if ($_.name -eq $choices.current.machine) { return $true }
+        foreach ($model in $choices.models) {
+            if ($_.printerModel -ne [string](Get-Field $model 'model')) { continue }
+            $nozzles = ([string](Get-Field $model 'nozzle_diameter')) -split ';'
+            $variant = (@($_.nozzleDiameters | Select-Object -Unique) -join '+')
+            if ($nozzles -contains $variant) { return $true }
+        }
+        # Without an enabled list, user-authored profiles are the only known choices.
+        return (-not $choices.available -and $_.source -eq 'user')
+    })
+    $machineNames = @($machines | ForEach-Object { $_.name; $_.chain })
+    $filtered = @($profiles | Where-Object {
+        if ($_.source -eq 'user' -and $choices.account -and $_.account -ne $choices.account) { return $false }
+        if ($_.scope -eq 'machine') { return @($machines | ForEach-Object { $_.id }) -contains $_.id }
+        if ($_.issue) { return $_.source -eq 'user' }
+        $compatible = $_.compatiblePrinters.Count -eq 0 -or @($_.compatiblePrinters | Where-Object { $machineNames -contains $_ }).Count -gt 0
+        if (-not $compatible) { return $false }
+        if ($_.source -eq 'user' -or $_.name -eq $choices.current[$_.scope] -or ($_.scope -eq 'filament' -and $choices.currentFilaments -contains $_.name)) { return $true }
+        if ($_.scope -eq 'filament') { return @(@($_.name) + @($_.chain) | Where-Object { $choices.filaments -contains $_ }).Count -gt 0 }
+        return $choices.available
+    })
     $version = [string](Get-Item -LiteralPath $paths.appPath).VersionInfo.ProductVersion
     $appVersion = $(if ($version -match '(\d+\.\d+\.\d+)') { $Matches[1] } else { '' })
-    return @{ appPath = $paths.appPath; appVersion = $appVersion; configPath = $paths.configPath; profiles = @($profiles | Sort-Object @{Expression={ $_['scope'] }}, @{Expression={ $_['name'] }}, @{Expression={ $_['id'] }}); warnings = @($catalog.warnings); scannedAt = [DateTime]::UtcNow.ToString('o') }
+    return @{ appPath = $paths.appPath; appVersion = $appVersion; configPath = $paths.configPath; current = $choices.current; currentFilaments = $choices.currentFilaments; currentColors = $choices.currentColors; profiles = @($filtered | Sort-Object @{Expression={ if ($_.source -eq 'user') { 0 } else { 1 } }}, @{Expression={ $_['scope'] }}, @{Expression={ $_['name'] }}, @{Expression={ $_['id'] }}); warnings = @($catalog.warnings); scannedAt = [DateTime]::UtcNow.ToString('o') }
 }
 
 if (-not $LibraryOnly) {

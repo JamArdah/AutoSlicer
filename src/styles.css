@@ -5511,12 +5511,18 @@ body { min-width: 0; }
 .mock-modal__body { overflow: auto; min-height: 0; color: var(--soft); }
 .mock-modal__header h2 { color: var(--text); overflow-wrap: anywhere; }
 .mock-modal__actions { flex-wrap: wrap; }
-.app-dialog .optimization-overlay__panel { width: min(800px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; }
+.app-dialog .optimization-overlay__panel { width: min(800px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
+.app-dialog .optimization-overlay__footer { padding: 14px 20px; border-top: 1px solid var(--line); flex-wrap: wrap; }
 .recovery-dialog { width: min(540px, calc(100vw - 32px)); overflow: auto; }
 .local-feedback, .local-report { padding: 0; }
 .local-feedback .mock-modal__body, .local-report .mock-modal__body { padding: 20px; }
 .local-feedback form { display: grid; gap: 10px; }
 .local-feedback label { margin: 0; }
+.local-feedback form > label, .feedback-lesson > label { display: grid; gap: 7px; }
+.local-feedback form > label:has(input[type=checkbox]) { display: flex; align-items: flex-start; gap: 8px; }
+.local-feedback input:not([type=checkbox]), .local-feedback select { width: 100%; }
+.local-feedback input[type=checkbox] { width: 14px; flex: 0 0 14px; }
+.local-feedback fieldset label { display: flex; align-items: center; gap: 7px; }
 .feedback-lesson { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
 .report-summary { margin: 12px 0; }
 .report-summary > div { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }

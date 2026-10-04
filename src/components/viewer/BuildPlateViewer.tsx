@@ -1,8 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { ContactShadows, OrbitControls, Text } from "@react-three/drei";
+import { ContactShadows, OrbitControls, Text, TransformControls } from "@react-three/drei";
 import { AlertTriangle, Box as BoxIcon, Loader2, RefreshCw, Trash2 } from "lucide-react";
-import { Box3, MOUSE, Shape, TOUCH, Vector3 } from "three";
+import { Box3, Euler, Group, MOUSE, Shape, TOUCH, Vector3 } from "three";
+import { transformFromHandle } from '../../lib/modelTransform';
+import { useMockUI } from '../MockUI';
 import { rotatePlateView } from "../../lib/viewerOrbit";
 import { sceneUnitsPerMm, type ImportedModel } from "../../lib/modelImport";
 import { useModelProject } from "../ModelProjectContext";
@@ -116,7 +118,7 @@ export function BuildPlateViewer() {
       {importedModel ? (
         <ModelInfoCard model={importedModel} buildVolume={buildVolume} onReplace={openModelPicker} onRemove={clearImportedModel} />
       ) : null}
-      <div className="build-plate-viewer__hint">{buildVolume ? `${printer?.name} · ${buildVolume.width} × ${buildVolume.depth} × ${buildVolume.height} mm · ${bedLabel}` : "256 × 256 mm preview plate · Choose your printer in Orca setup"} / drag to orbit / wheel to zoom / right-drag to pan</div>
+      <div className="build-plate-viewer__hint">{buildVolume ? `${printer?.name} · ${buildVolume.width} × ${buildVolume.depth} × ${buildVolume.height} mm · ${bedLabel}` : "256 × 256 mm preview plate · Choose your printer in Orca setup"} / drag empty space to orbit / drag a tool handle to edit / wheel to zoom / right-drag to pan</div>
     </section>
   );
 }
@@ -124,6 +126,7 @@ export function BuildPlateViewer() {
 function SlicerScene({ theme, importedModel, buildVolume }: { theme: ViewerTheme; importedModel: ImportedModel | null; buildVolume: BuildVolume | null }) {
   const palette = palettes[theme];
   const controlsRef = useRef<any>(null);
+  const transformRef = useRef<any>(null);
   const plateOpacity = usePlateOpacity();
 
   return (
@@ -159,7 +162,8 @@ function SlicerScene({ theme, importedModel, buildVolume }: { theme: ViewerTheme
       ) : null}
       <ImportedModelCameraFramer importedModel={importedModel} buildVolume={buildVolume} controlsRef={controlsRef} />
       <WheelZoomBridge controlsRef={controlsRef} />
-      <PlateCenteredRotateControls controlsRef={controlsRef} />
+      <PlateCenteredRotateControls controlsRef={controlsRef} transformRef={transformRef} />
+      {importedModel && <ModelHandles model={importedModel} transformRef={transformRef}/>}
       <OrbitControls
         ref={controlsRef}
         makeDefault
@@ -186,6 +190,36 @@ function SlicerScene({ theme, importedModel, buildVolume }: { theme: ViewerTheme
       />
     </>
   );
+}
+
+function ModelHandles({ model, transformRef }: { model: ImportedModel; transformRef: RefObject<any> }) {
+  const { activeTool, uniformScale, updateTransform, importStatus } = useModelProject();
+  const { showToast } = useMockUI();
+  const proxy = useMemo(() => new Group(), []);
+  const mode = activeTool === 'Move' ? 'translate' : activeTool === 'Rotate' ? 'rotate' : 'scale';
+  const [dragging, setDragging] = useState(false);
+  const start = useRef<{ transform: ImportedModel['transform']; position: Vector3 } | null>(null);
+  useEffect(() => {
+    if (dragging) return;
+    const center = new Box3().setFromObject(model.object).getCenter(new Vector3());
+    proxy.position.set(center.x, -center.z, center.y - 0.052);
+    const angles = mode === 'translate' ? [0, 0, 0] : model.transform.rotation.map(v => v * Math.PI / 180);
+    proxy.rotation.set(angles[0], angles[1], angles[2], 'XYZ');
+    proxy.scale.set(...model.transform.scale.map(v => v / 100) as [number, number, number]);
+    proxy.updateMatrixWorld(true);
+  }, [model, proxy, mode, dragging]);
+  if (!['Move', 'Rotate', 'Scale'].includes(activeTool ?? '') || importStatus !== 'ready') return null;
+  return <>
+    <group rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.052, 0]}><primitive object={proxy}/></group>
+    <TransformControls ref={transformRef} object={proxy} mode={mode} space="local" size={0.8}
+      onMouseDown={() => { start.current = { transform: model.transform, position: proxy.position.clone() }; setDragging(true); }}
+      onMouseUp={() => { start.current = null; setDragging(false); }}
+      onObjectChange={() => {
+        if (!start.current) return;
+        try { updateTransform(transformFromHandle(start.current.transform, mode, start.current.position, proxy.position, proxy.quaternion, proxy.scale, uniformScale)); }
+        catch (e) { showToast(String(e), 'warn'); }
+      }}/>
+  </>;
 }
 
 function ImportedModelCameraFramer({
@@ -330,7 +364,7 @@ function adjustedPlateOpacity(baseOpacity: number, plateOpacity: number) {
   return baseOpacity * plateOpacity;
 }
 
-function PlateCenteredRotateControls({ controlsRef }: { controlsRef: RefObject<any> }) {
+function PlateCenteredRotateControls({ controlsRef, transformRef }: { controlsRef: RefObject<any>; transformRef: RefObject<any> }) {
   const { camera, gl, invalidate } = useThree();
   const dragRef = useRef<{
     pointerId: number;
@@ -364,7 +398,7 @@ function PlateCenteredRotateControls({ controlsRef }: { controlsRef: RefObject<a
     }
 
     function handlePointerDown(event: PointerEvent) {
-      if (event.button !== 0) {
+      if (event.button !== 0 || transformRef.current?.axis || transformRef.current?.dragging) {
         return;
       }
 
@@ -441,7 +475,7 @@ function PlateCenteredRotateControls({ controlsRef }: { controlsRef: RefObject<a
       window.removeEventListener("pointerup", handlePointerUp);
       window.removeEventListener("pointercancel", handlePointerUp);
     };
-  }, [camera, controlsRef, gl, invalidate]);
+  }, [camera, controlsRef, transformRef, gl, invalidate]);
 
   return null;
 }

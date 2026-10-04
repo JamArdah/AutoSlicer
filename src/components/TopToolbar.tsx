@@ -80,7 +80,7 @@ export function TopToolbar({ activePage, onNavigate }: { activePage: PageId; onN
       const key = event.key.toLowerCase();
       if (!['s', 'o', 'n'].includes(key)) return;
       event.preventDefault();
-      if (projectFile.busy) return;
+      if (projectFile.busy || document.querySelector('dialog[open]')) return;
       if (key === 's') void projectFile.save(event.shiftKey);
       if (key === 'o') { projectFile.open(); onNavigate('new-project'); }
       if (key === 'n') { projectFile.newProject(); onNavigate('new-project'); }
@@ -115,6 +115,7 @@ export function TopToolbar({ activePage, onNavigate }: { activePage: PageId; onN
                 if (label === "Save Project") { void projectFile.save(); return; }
                 if (label === "Save Project as...") { void projectFile.save(true); return; }
                 if (label === "Quit") { projectFile.quit(); return; }
+                if (label === 'Recent files') { onNavigate('history'); return; }
                 showToast(`${label} is placeholder-only in Phase 1.`, "info");
               }}
             />
@@ -160,7 +161,7 @@ function AppMenu({ onAction, canSave }: { onAction: (label: string) => void; can
     <div className="app-menu" role="menu" aria-label="File menu">
       <MenuItem icon={<FileText size={16} />} label="New Project" shortcut="Ctrl+N" onAction={onAction} />
       <MenuItem icon={<FolderOpen size={16} />} label="Open Project..." shortcut="Ctrl+O" onAction={onAction} />
-      <MenuItem label="Recent files" submenu onAction={onAction} />
+      <MenuItem label="Recent files" onAction={onAction} />
       <MenuItem icon={<Save size={16} />} label="Save Project" shortcut="Ctrl+S" onAction={onAction} disabled={!canSave} />
       <MenuItem icon={<Save size={16} />} label="Save Project as..." shortcut="Ctrl+Shift+S" disabled={!canSave} onAction={onAction} />
       <MenuDivider />

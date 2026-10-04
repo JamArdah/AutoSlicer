@@ -4,6 +4,7 @@ import { importModelFile, disposeObject3D, type ImportedModel, type ModelTransfo
 import { applyModelTransform } from './modelTransform.ts';
 import type { OrcaSelection } from './orca.ts';
 import type { ManualOverride, Review } from './settingValidation.ts';
+import type { FilamentSlot } from './modelColors.ts';
 
 export type ProjectInputs = {
   description: string; prompt: string; orientationConfirmed: boolean;
@@ -11,6 +12,7 @@ export type ProjectInputs = {
   safeDefaultsAccepted: boolean; selectedPresets: string[];
   aiPassType: 'Standard Optimization' | 'Deep Pass' | 'Premium Deep Pass';
   reviewGoal: string; reviewDeep: boolean;
+  filamentSlots?: FilamentSlot[]; partFilaments?: Record<string, number>;
 };
 export const defaultProjectInputs = (): ProjectInputs => ({ description: '', prompt: '', orientationConfirmed: false,
   answers: {}, safeDefaultsAccepted: false, selectedPresets: [], aiPassType: 'Standard Optimization', reviewGoal: 'Balanced test print', reviewDeep: false });
@@ -36,12 +38,15 @@ const validateManifest = new Ajv2020({ strict: true, allErrors: true }).compile<
   inputs: object({ description: text(16000), prompt: text(16000), orientationConfirmed: { type: 'boolean' },
     answers: object({ purpose: text(), priority: text(), material: text(), supports: text() }, []),
     safeDefaultsAccepted: { type: 'boolean' }, selectedPresets: strings(100, 200),
-    aiPassType: { enum: ['Standard Optimization', 'Deep Pass', 'Premium Deep Pass'] }, reviewGoal: text(16000), reviewDeep: { type: 'boolean' } }),
+    aiPassType: { enum: ['Standard Optimization', 'Deep Pass', 'Premium Deep Pass'] }, reviewGoal: text(16000), reviewDeep: { type: 'boolean' },
+    filamentSlots: { type: 'array', minItems: 1, maxItems: 64, items: object({ profileId: text(), profileName: text(), color: { type: 'string', pattern: '^#[0-9a-fA-F]{6}$' }, tool: { type: 'integer', minimum: 1, maximum: 64 } }) },
+    partFilaments: { type: 'object', maxProperties: 10000, propertyNames: { pattern: '^part-[1-9][0-9]*$' }, additionalProperties: { type: 'integer', minimum: 1, maximum: 64 } }
+  }, ['description','prompt','orientationConfirmed','answers','safeDefaultsAccepted','selectedPresets','aiPassType','reviewGoal','reviewDeep']),
   setup: object({ selection: object({ machine: text(), filament: text(), process: text(), bed: text(200) }),
     names: object({ machine: text(), filament: text(), process: text() }) }),
   overrides: { type: 'array', maxItems: 1000, items: object({ key: { ...text(200), pattern: '^[a-zA-Z][a-zA-Z0-9_]*$' },
     raw: text(), value: { anyOf: [{ type: 'number' }, { type: 'boolean' }, text(), { type: 'array', maxItems: 100, items: {} }] }, warningAcknowledged: { type: 'boolean' } }) },
-  review: { anyOf: [{ type: 'null' }, object({ registryVersion: text(100), description: text(16000), deep: { type: 'boolean' }, savedAt: text(40),
+  review: { anyOf: [{ type: 'null' }, object({ registryVersion: text(100), description: text(512000), deep: { type: 'boolean' }, savedAt: text(40),
     settings: { type: 'object', maxProperties: 1000 }, unknownKeys: strings(10000, 200), overrideErrors: strings(1000),
     rows: { type: 'array', maxItems: 10000, items: object({ key: text(200), value: {}, reason: text(1000),
       status: { enum: ['accepted', 'rejected', 'skipped'] }, message: text(4096), tier: { enum: ['core', 'conditional', 'advanced'] } }, ['key', 'value', 'reason', 'status', 'message']) } })] }

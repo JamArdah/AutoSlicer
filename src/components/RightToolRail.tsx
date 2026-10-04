@@ -7,8 +7,7 @@ import { useModelProject } from './ModelProjectContext';
 const faceRotations: [number, number, number][] = [[0, 0, 0], [180, 0, 0], [0, 90, 0], [0, -90, 0], [90, 0, 0], [-90, 0, 0]];
 
 export function RightToolRail() {
-  const { importedModel, updateTransform, importStatus } = useModelProject();
-  const [activeTool, setActiveTool] = useState<string | null>(null);
+  const { importedModel, updateTransform, importStatus, activeTool, setActiveTool, uniformScale, setUniformScale } = useModelProject();
   const [values, setValues] = useState(['0', '0', '0']);
   const [face, setFace] = useState('0');
   const [error, setError] = useState('');
@@ -43,10 +42,12 @@ export function RightToolRail() {
         </select></label>
         <button type="button" disabled={!enabled} onClick={() => apply({ ...importedModel.transform, rotation: faceRotations[Number(face)], position: [importedModel.transform.position[0], importedModel.transform.position[1], 0] })}>Lay flat</button>
       </> : <form onSubmit={submit}>
+        <p>Drag a colored handle on the model, or enter exact values below and apply.</p>
         <p>{activeTool === 'Move' ? 'X/Y offset from plate center; Z is height above the plate.' : activeTool === 'Scale' ? '100% keeps the original size on that model axis.' : 'Rotation around printer axes. The model rests on the plate at its current Z offset.'}</p>
+        {activeTool === 'Scale' && <label className="validation-checkbox"><input type="checkbox" checked={uniformScale} onChange={event => setUniformScale(event.target.checked)}/>Keep proportions</label>}
         <div className="model-transform-panel__axes">{['X', 'Y', 'Z'].map((axis, index) => <label key={axis}>{axis} ({unit})
           <input aria-label={`${activeTool} ${axis} (${unit})`} type="number" step="any" required value={values[index]} disabled={!enabled}
-            onChange={event => setValues(current => current.map((value, i) => i === index ? event.target.value : value))}/>
+            onChange={event => { const text = event.target.value; setValues(current => current.map((value, i) => i === index ? text : activeTool === 'Scale' && uniformScale && text && Number.isFinite(Number(text)) ? String(Number(text) / importedModel.transform.scale[index] * importedModel.transform.scale[i]) : value)); }}/>
         </label>)}</div>
         <button type="submit" disabled={!enabled}>Apply {activeTool.toLowerCase()}</button>
       </form>}
@@ -55,7 +56,7 @@ export function RightToolRail() {
         <button type="button" disabled={!enabled} onClick={() => apply({ ...importedModel.transform, position: [0, 0, 0] })}>Center on plate</button>
         <button type="button" disabled={!enabled} onClick={() => apply(defaultModelTransform())}>Reset transform</button>
       </footer>
-      <small>Placement and transforms are saved in the exported 3MF. Reloading the app clears the imported model.</small>
+      <small>Save Project keeps these edits in an editable .autoslicer file. Export 3MF carries the placement into Orca. Autosave provides local recovery when enabled.</small>
     </section>}
     <div className="tool-stack" role="toolbar" aria-label="Viewer tools">
       <span className={`tool-stack__indicator ${activeTool ? 'is-ready is-animating' : ''}`}

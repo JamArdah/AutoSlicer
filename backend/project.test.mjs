@@ -61,6 +61,14 @@ test('unsupported, corrupt and unsafe archives fail before replacing an existing
   disposeObject3D(model.object);
 });
 
+test('combined description, replies and custom instructions remain saveable in a historical review', async () => {
+  const { model, state } = await fixture();
+  state.review.description = 'Combined print context\n'.repeat(2000);
+  const reopened = await decodeProject(await encodeProject(model, state));
+  assert.equal(reopened.manifest.review.description, state.review.description);
+  disposeObject3D(reopened.model.object); disposeObject3D(model.object);
+});
+
 test('saved profile references match the local catalog and exclude missing, ambiguous and incompatible choices', async () => {
   const { state, model } = await fixture();
   const profile = (id, name, scope, printers = []) => ({ id, name, scope, compatiblePrinters: printers, chain: [], bedKeys: ['textured_plate_temp'], issue: null });

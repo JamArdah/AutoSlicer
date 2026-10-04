@@ -71,7 +71,7 @@ function FeedbackForm({ record, onClose }: { record: LibraryRecord; onClose: () 
       if (photos.length > 5) throw new Error('Choose at most five photos.');
       const attachments: Record<string, Uint8Array> = {};
       for (let i = 0; i < photos.length; i++) attachments[`photo-${i}`] = await photoBytes(photos[i]);
-      const next = checkFeedback({ ...feedback, tags: tags.split(',').map(tag => tag.trim()).filter(Boolean), categories: feedback.result === 'good' ? [] : feedback.categories, savedAt: new Date().toISOString(), photoAnalysisRequested: preferences.photoAnalysis && feedback.photoAnalysisRequested,
+      const next = checkFeedback({ ...feedback, ...(feedback.result === 'good' ? { categories: [], severity: 'minor', timing: '', cause: '', learningType: 'uncertain' } : {}), tags: tags.split(',').map(tag => tag.trim()).filter(Boolean), savedAt: new Date().toISOString(), photoAnalysisRequested: preferences.photoAnalysis && feedback.photoAnalysisRequested,
         photoNames: photos.length ? photos.map(f => f.name.slice(0, 200)) : feedback.photoNames });
       await put({ ...record, feedback: next }, attachments);
       onClose();

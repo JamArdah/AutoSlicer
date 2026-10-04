@@ -1,6 +1,11 @@
 import type { PageId } from "../types";
 
 export const defaultPageId: PageId = "new-project";
+export function workspacePage(value: PageId): PageId {
+  if (value === 'dashboard') return 'new-project';
+  if (value === 'ai-settings' || value === 'optimization-modes') return 'settings';
+  return value;
+}
 
 export function isPageId(value: string): value is PageId {
   return [

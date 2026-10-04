@@ -94,4 +94,26 @@ mod tests {
         std::fs::remove_file(&path).unwrap();
         std::fs::remove_dir(&folder).unwrap();
     }
+    #[test]
+    fn failed_save_retains_original_and_removes_temporary_file() {
+        let folder = std::env::temp_dir().join(format!("autoslicer-failed-save-test-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("locked.3mf");
+        write_project(&path, b"PK\x03\x04original").unwrap();
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            let locked = std::fs::OpenOptions::new().read(true).share_mode(0).open(&path).unwrap();
+            assert!(write_project(&path, b"PK\x03\x04replacement").is_err());
+            drop(locked);
+        }
+        assert_eq!(std::fs::read(&path).unwrap(), b"PK\x03\x04original");
+        assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 1);
+        let protected = folder.join("references");
+        std::fs::create_dir(&protected).unwrap();
+        assert!(destination(&protected.join("protected.autoslicer"), "", "").is_err());
+        std::fs::remove_dir(&protected).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        std::fs::remove_dir(&folder).unwrap();
+    }
 }

@@ -10,8 +10,10 @@ import {
   Object3D,
   Vector3
 } from "three";
-import { ThreeMFLoader } from "three/examples/jsm/loaders/3MFLoader.js";
+import { parseColorModel, type ModelColors } from './modelColors.ts';
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
+import { geometryIssue, maximumModelBytes } from './modelLimits.ts';
+import { unzipSync } from 'three/examples/jsm/libs/fflate.module.js';
 
 export type SupportedModelFormat = "stl" | "3mf";
 
@@ -28,6 +30,7 @@ export type ImportedModel = {
   transform: ModelTransform;
   revision: number;
   sourceBytes: Uint8Array;
+  colors?: ModelColors;
 };
 
 // Printer axes: X right, Y toward the rear, Z up. Position is relative to plate center,
@@ -46,7 +49,6 @@ export const buildPlateSizeMm = 256;
 export const sceneUnitsPerMm = 7.2 / buildPlateSizeMm;
 export const modelFileAccept = ".stl,.3mf,model/stl,application/vnd.ms-package.3dmanufacturing-3dmodel+xml";
 
-const maximumModelFileBytes = 256 * 1024 * 1024;
 export const plateSurfaceSceneY = 0.052;
 const defaultModelColor = new Color("#18cfc3");
 
@@ -61,14 +63,26 @@ export async function importModelFile(file: File): Promise<ImportedModel> {
     throw new Error("The selected model file is empty.");
   }
 
-  if (file.size > maximumModelFileBytes) {
-    throw new Error("This model is larger than the current 256 MB import limit.");
+  if (file.size > maximumModelBytes) {
+    throw new Error("This model is larger than the 64 MB import and save limit.");
   }
 
   const buffer = await file.arrayBuffer();
-  const sourceObject = format === "stl" ? parseStl(buffer) : parseThreeMf(buffer);
+  if (format === '3mf') {
+    // Inspect central-directory sizes before ThreeMFLoader can inflate a zip bomb.
+    let expanded = 0, entries = 0;
+    try { unzipSync(new Uint8Array(buffer), { filter: entry => {
+      expanded += entry.originalSize; entries++;
+      if (!Number.isFinite(expanded) || expanded > 160 * 1024 * 1024 || entries > 1000 || entry.originalSize > 128 * 1024 * 1024) throw new Error();
+      return false;
+    } }); } catch { throw new Error('This 3MF archive is corrupt or exceeds the safe expanded-size limit.'); }
+  }
+  const colored = format === '3mf' ? parseColorModel(buffer) : undefined;
+  const sourceObject = colored ? colored.object : parseStl(buffer);
   const triangleCount = countTriangles(sourceObject);
   const meshCount = countMeshes(sourceObject);
+  const limitIssue = geometryIssue({ object: sourceObject as Group, triangleCount });
+  if (limitIssue) { disposeObject3D(sourceObject); throw new Error(limitIssue); }
 
   if (meshCount === 0 || triangleCount === 0) {
     disposeObject3D(sourceObject);
@@ -97,7 +111,7 @@ export async function importModelFile(file: File): Promise<ImportedModel> {
 
   const dimensionsMm: [number, number, number] = [sourceSize.x, sourceSize.z, sourceSize.y];
   // Build-volume warnings are evaluated in the viewer against the selected Orca profile.
-  const warnings: string[] = [];
+  const warnings: string[] = colored?.warnings ?? [];
 
   modelRoot.scale.setScalar(sceneUnitsPerMm);
   modelRoot.updateMatrixWorld(true);
@@ -126,7 +140,7 @@ export async function importModelFile(file: File): Promise<ImportedModel> {
     warnings,
     transform: defaultModelTransform(),
     revision: 0,
-    sourceBytes: new Uint8Array(buffer)
+    sourceBytes: new Uint8Array(buffer), colors: colored?.colors
   };
 }
 
@@ -172,10 +186,6 @@ function parseStl(buffer: ArrayBuffer) {
   const mesh = new Mesh(geometry, material);
   mesh.name = "Imported STL mesh";
   return mesh;
-}
-
-function parseThreeMf(buffer: ArrayBuffer) {
-  return new ThreeMFLoader().parse(buffer);
 }
 
 function prepareMeshMaterials(object: Object3D, format: SupportedModelFormat) {

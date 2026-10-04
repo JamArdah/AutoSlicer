@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import metadata from '../../data/setting-registry/registry.meta.json';
 import entries from '../../data/setting-registry/settings.sample.json';
 import { loadRegistry, type SettingRegistry } from '../lib/settingRegistry';
@@ -8,8 +8,8 @@ import { useOrca } from './OrcaContext';
 import { useModelProject } from './ModelProjectContext';
 import { useLocalData } from './LocalDataContext';
 import { registryBase } from '../lib/registryExport';
+import { reviewInputStamp } from '../lib/workflow';
 
-const storageKey = 'autoslicer-test-overrides-v1';
 type ValidationContextValue = {
   registry: SettingRegistry | null; registryError: string; storageError: string;
   printerSettings: Record<string, unknown>; overrides: ManualOverride[]; review: (Review & { description: string; deep: boolean; triggers: string[]; recommendations: Recommendation[]; fingerprint: string }) | null;
@@ -24,7 +24,7 @@ const ValidationContext = createContext<ValidationContextValue | null>(null);
 
 export function ValidationProvider({ children }: { children: ReactNode }) {
   const { resolved, selection } = useOrca();
-  const { importedModel, inputs, setHistoricalReview } = useModelProject();
+  const { importedModel, inputs, setHistoricalReview, origin } = useModelProject();
   const local = useLocalData();
   const [{ registry, registryError }, setRegistry] = useState(() => {
     try {
@@ -38,25 +38,24 @@ export function ValidationProvider({ children }: { children: ReactNode }) {
   const [overrides, setOverrides] = useState<ManualOverride[]>([]);
   const [review, setReview] = useState<ValidationContextValue['review']>(null);
   const printerSettings = useMemo(() => resolved.find(profile => profile.id === selection.machine)?.settings ?? {}, [resolved, selection.machine]);
+  const overrideModelId = useRef<string | null>(null);
   useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(storageKey);
-      if (!stored) return;
-      const values: unknown = JSON.parse(stored);
-      if (!Array.isArray(values) || values.length > 1000 || values.some(value => !value || typeof value.key !== 'string' || typeof value.raw !== 'string' || typeof value.warningAcknowledged !== 'boolean')) throw new Error('Stored test overrides are malformed; they were not restored.');
-      setOverrides(values);
-    } catch (error) { setStorageError(error instanceof Error ? error.message : 'Stored overrides could not load.'); }
-  }, []);
-  const stamp = JSON.stringify([importedModel?.id, importedModel?.revision, inputs, selection, resolved, overrides, registry?.version, local.preferences, local.records.filter(r => r.kind === 'lesson')]);
+    if (importedModel?.id !== overrideModelId.current) {
+      overrideModelId.current = importedModel?.id ?? null;
+      if (origin === 'import') setOverrides([]);
+    }
+  }, [importedModel?.id, origin]);
+  const stamp = JSON.stringify([importedModel?.id, importedModel?.revision, reviewInputStamp(inputs), selection, resolved, overrides, registry?.version, local.preferences, local.records.filter(r => r.kind === 'lesson')]);
   useEffect(() => { setReview(null); }, [stamp]);
 
   function persist(next: ManualOverride[]) {
-    try { window.localStorage.setItem(storageKey, JSON.stringify(next)); }
-    catch { throw new Error('Could not save overrides locally. No changes were saved.'); }
+    // Overrides belong to the current project; project save/recovery persists them.
     setOverrides(next); setStorageError(''); setReview(null);
   }
 
   function saveOverride(key: string, raw: string, acknowledge: boolean) {
+    if (!importedModel) throw new Error('Import a model before adding project overrides.');
+    if (raw.length > 4096) throw new Error('Keep the exact manual value under 4,096 characters.');
     const entry = registry?.byKey.get(key);
     if (!entry) throw new Error('Choose a registered setting. Unknown settings cannot be overridden.');
     const value = parseManualValue(entry, raw);
@@ -68,6 +67,7 @@ export function ValidationProvider({ children }: { children: ReactNode }) {
 
   function runMock(description: string, deep: boolean, triggers: string[]) {
     if (!registry) throw new Error(registryError || 'Registry is unavailable.');
+    if (description.length > 512000) throw new Error('Reduce the description or selected custom instructions before running the review.');
     const rawBase = Object.assign({}, ...resolved.map(profile => profile.settings));
     const base = registry.testOnly ? rawBase : registryBase(registry, rawBase);
     for (const entry of registry.entries) if (entry.test_only && entry.test_base_value !== undefined) base[entry.orca_key] = structuredClone(entry.test_base_value);

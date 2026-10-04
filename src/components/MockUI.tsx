@@ -1,4 +1,5 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, useEffect, type ReactNode } from "react";
+import { Modal } from './Modal';
 import { CheckCircle2, X } from "lucide-react";
 import { useProjectExport } from './ProjectExportContext';
 import { RecommendationReview } from './RecommendationReview';
@@ -34,13 +35,15 @@ let toastId = 0;
 export function MockUIProvider({ children }: { children: ReactNode }) {
   const [modal, setModal] = useState<ModalState | null>(null);
   const [optimizationOverlay, setOptimizationOverlay] = useState<OptimizationOverlayState | null>(null);
+  const [toast, setToast] = useState<{ id: number; message: string; tone: string } | null>(null);
+  useEffect(() => { if (!toast) return; const timer = window.setTimeout(() => setToast(null), 6500); return () => window.clearTimeout(timer); }, [toast]);
 
   function closeModal() {
     setModal(null);
   }
 
-  function showToast(_message: string, _tone: "info" | "ok" | "warn" = "info") {
-    // Intentionally empty: bottom-right toast notifications are disabled in this mock UI.
+  function showToast(message: string, tone: "info" | "ok" | "warn" = "info") {
+    setToast({ id: ++toastId, message, tone });
   }
 
   function openModal(nextModal: { title: string; body: ReactNode; actions?: ModalAction[] }) {
@@ -87,6 +90,7 @@ export function MockUIProvider({ children }: { children: ReactNode }) {
   return (
     <MockUIContext.Provider value={value}>
       {children}
+      {toast && <div className={`app-notice app-notice--${toast.tone}`} role={toast.tone === 'warn' ? 'alert' : 'status'}>{toast.message}<button aria-label="Dismiss notification" onClick={() => setToast(null)}><X size={14}/></button></div>}
       {modal ? <MockModal modal={modal} onClose={closeModal} /> : null}
       {optimizationOverlay ? (
         <OptimizationCompleteOverlay
@@ -112,8 +116,8 @@ function MockModal({ modal, onClose }: { modal: ModalState; onClose: () => void 
   const footerActions = modal.actions.filter((action) => action.label !== "Close");
 
   return (
-    <div className="mock-modal-backdrop" role="presentation" onMouseDown={onClose}>
-      <section className="mock-modal" role="dialog" aria-modal="true" aria-labelledby="mock-modal-title" onMouseDown={(event) => event.stopPropagation()}>
+    <Modal label={modal.title} onClose={onClose}>
+      <section className="mock-modal" aria-labelledby="mock-modal-title" onMouseDown={(event) => event.stopPropagation()}>
         <header className="mock-modal__header">
           <h2 id="mock-modal-title">{modal.title}</h2>
           <button type="button" aria-label="Close dialog" onClick={onClose}>
@@ -128,7 +132,7 @@ function MockModal({ modal, onClose }: { modal: ModalState; onClose: () => void 
                 className={`mock-modal__button mock-modal__button--${action.tone ?? "default"}`}
                 type="button"
                 key={action.label}
-                onClick={action.onClick ?? onClose}
+                onClick={() => { action.onClick?.(); onClose(); }}
               >
                 {action.label}
               </button>
@@ -136,7 +140,7 @@ function MockModal({ modal, onClose }: { modal: ModalState; onClose: () => void 
           </footer>
         ) : null}
       </section>
-    </div>
+    </Modal>
   );
 }
 
@@ -150,8 +154,8 @@ function OptimizationCompleteOverlay({
   const { openExport } = useProjectExport();
 
   return (
-    <div className="optimization-overlay" role="presentation">
-      <section className="optimization-overlay__panel" role="dialog" aria-modal="true" aria-labelledby="optimization-overlay-title">
+    <Modal label="Offline recommendation review" onClose={onClose}>
+      <section className="optimization-overlay__panel" aria-labelledby="optimization-overlay-title">
         <header className="optimization-overlay__header">
           <div className="optimization-overlay__mark" aria-hidden="true">
             <CheckCircle2 size={22} />
@@ -163,13 +167,12 @@ function OptimizationCompleteOverlay({
 
         <div className="optimization-overlay__body">
           <RecommendationReview/>
-
-          <div className="optimization-overlay__footer">
-            <button className="optimization-overlay__button optimization-overlay__button--secondary" type="button" onClick={onClose}>Close preview</button>
-            <button className="optimization-overlay__button" type="button" onClick={() => { onClose(); openExport(onComplete); }}>Export base project…</button>
-          </div>
         </div>
+        <footer className="optimization-overlay__footer">
+          <button className="optimization-overlay__button optimization-overlay__button--secondary" type="button" onClick={onClose}>Close preview</button>
+          <button className="optimization-overlay__button" type="button" onClick={() => { onClose(); openExport(onComplete); }}>Export 3MF…</button>
+        </footer>
       </section>
-    </div>
+    </Modal>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { DesktopShell } from "./components/DesktopShell";
-import { defaultPageId, isPageId } from "./lib/navigation";
+import { defaultPageId, isPageId, workspacePage } from "./lib/navigation";
 import type { AppTheme, PageId } from "./types";
 import {
   AISettingsPage,
@@ -18,24 +18,24 @@ import {
 const themeStorageKey = "autoslicer-theme";
 
 function getInitialTheme(): AppTheme {
-  return window.localStorage.getItem(themeStorageKey) === "light" ? "light" : "dark";
+  try { return window.localStorage.getItem(themeStorageKey) === "light" ? "light" : "dark"; } catch { return 'dark'; }
 }
 
 export default function App() {
   const [activePage, setActivePage] = useState<PageId>(() => {
     const hash = window.location.hash.replace("#", "");
-    return isPageId(hash) ? hash : defaultPageId;
+    return isPageId(hash) ? workspacePage(hash) : defaultPageId;
   });
   const [theme, setTheme] = useState<AppTheme>(getInitialTheme);
 
   useEffect(() => {
-    const changed = () => { const page = window.location.hash.slice(1); if (isPageId(page)) setActivePage(page); };
+    const changed = () => { const page = window.location.hash.slice(1); if (isPageId(page)) setActivePage(workspacePage(page)); };
     window.addEventListener('hashchange', changed); return () => window.removeEventListener('hashchange', changed);
   }, []);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    window.localStorage.setItem(themeStorageKey, theme);
+    try { window.localStorage.setItem(themeStorageKey, theme); } catch { /* Theme still works for this session if optional preference storage is unavailable. */ }
   }, [theme]);
 
   const pages: Record<PageId, ReactNode> = {
@@ -52,7 +52,7 @@ export default function App() {
   };
 
   function handleNavigate(page: PageId) {
-    setActivePage(page);
+    setActivePage(workspacePage(page));
     window.location.hash = page;
   }
 

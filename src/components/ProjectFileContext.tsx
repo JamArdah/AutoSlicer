@@ -1,3 +1,4 @@
+import { Modal } from './Modal';
 import { createContext, useContext, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -234,7 +235,7 @@ export function ProjectFileProvider({ children }: { children: ReactNode }) {
   return <ProjectFileContext.Provider value={{ save, openLocal, open: () => { void withGuard(openNative); }, newProject, importModel: () => { void withGuard(modelState.openModelPicker); }, quit, dirty, busy: busy || prompt || !!recovery, fileName, message: message || recoveryMessage, error: error || modelState.importError || '' }}>
     <input className="model-file-input" ref={inputRef} type="file" accept=".autoslicer" aria-label="Open an AutoSlicer project" onChange={openBrowser}/>
     <div className="project-file-workspace" {...(busy || prompt || recovery ? { inert: '' } : {})}>{children}</div>
-    {recovery && <div className="mock-modal-backdrop"><section className="mock-modal recovery-dialog" role="dialog" aria-modal="true" aria-labelledby="recovery-title" aria-describedby="recovery-description">
+    {recovery && <Modal label="Recover unsaved work"><section className="mock-modal recovery-dialog" aria-labelledby="recovery-title" aria-describedby="recovery-description">
       <header className="recovery-dialog__header">
         <span className="recovery-dialog__icon" aria-hidden="true"><RotateCcw size={23}/></span>
         <div><span className="recovery-dialog__eyebrow">Project recovery</span><h2 id="recovery-title">Recover unsaved work?</h2></div>
@@ -250,15 +251,15 @@ export function ProjectFileProvider({ children }: { children: ReactNode }) {
       </div>
       <footer className="recovery-dialog__actions">
         <button className="recovery-dialog__button" type="button" aria-label="Discard recovery copy" disabled={busy} onClick={() => { void clearRecovery().catch(e => setError(String(e))); }}>Discard copy</button>
-        <button className="recovery-dialog__button recovery-dialog__button--primary" type="button" autoFocus disabled={busy} onClick={() => openLocal(recovery)}><RotateCcw size={15} aria-hidden="true"/>Recover project</button>
+        <button className="recovery-dialog__button recovery-dialog__button--primary" type="button" data-modal-autofocus autoFocus disabled={busy} onClick={() => openLocal(recovery)}><RotateCcw size={15} aria-hidden="true"/>Recover project</button>
       </footer>
-    </section></div>}
-    {busy && <div className="mock-modal-backdrop project-file-dialog"><section className="mock-modal" role="status" aria-live="polite"><div className="mock-modal__body">Saving or opening your project…</div></section></div>}
-    {prompt && <div className="mock-modal-backdrop project-file-dialog"><section className="mock-modal" role="dialog" aria-modal="true" aria-labelledby="unsaved-title">
+    </section></Modal>}
+    {busy && <Modal label="Saving or opening project"><section className="mock-modal" role="status" aria-live="polite"><div className="mock-modal__body">Saving or opening your project…</div></section></Modal>}
+    {prompt && <Modal label="Save your changes" onClose={() => { setPrompt(false); resolvePrompt.current?.("cancel"); resolvePrompt.current = null; }}><section className="mock-modal" aria-labelledby="unsaved-title">
       <header className="mock-modal__header"><h2 id="unsaved-title">Save your changes?</h2></header>
       <div className="mock-modal__body"><p>This project has unsaved changes.</p></div>
       <footer className="mock-modal__actions">{(['cancel', 'discard', 'save'] as const).map(answer => <button className="mock-modal__button" type="button" autoFocus={answer === 'cancel'} key={answer} onClick={() => { setPrompt(false); resolvePrompt.current?.(answer); resolvePrompt.current = null; }}>{answer === 'save' ? 'Save and continue' : answer === 'discard' ? 'Discard changes' : 'Cancel'}</button>)}</footer>
-    </section></div>}
+    </section></Modal>}
   </ProjectFileContext.Provider>;
 }
 

@@ -1,4 +1,5 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
+import { compatibilityResult } from './profileCompatibility.ts';
 
 export type ProfileScope = 'machine' | 'filament' | 'process';
 export type BuildVolume = { width: number; depth: number; height: number; minX: number; minY: number; polygon: number[][] };
@@ -7,8 +8,9 @@ export type OrcaProfile = {
   compatiblePrinters: string[]; compatibilityCondition: string;
   nozzleDiameters: string[]; material: string[]; bedKeys: string[];
   buildVolume: BuildVolume | null; chain: string[]; issue: string | null;
+  printerModel?: string; compatibilitySettings?: Record<string, unknown>;
 };
-export type OrcaCatalog = { appPath: string; appVersion?: string; configPath: string; scannedAt: string; profiles: OrcaProfile[]; warnings: string[] };
+export type OrcaCatalog = { appPath: string; appVersion?: string; configPath: string; scannedAt: string; profiles: OrcaProfile[]; warnings: string[]; current?: Record<string, string>; currentFilaments?: string[]; currentColors?: string[] };
 export type OrcaSelection = { machine: string; filament: string; process: string; bed: string };
 export type ResolvedProfile = { id: string; settings: Record<string, unknown>; chain: string[] };
 export const emptyOrcaSelection: OrcaSelection = { machine: '', filament: '', process: '', bed: '' };
@@ -19,11 +21,33 @@ export const bedLabels: Record<string, string> = {
   textured_plate_temp: 'Textured PEI Plate', supertack_plate_temp: 'SuperTack Plate'
 };
 
-export function profilesForPrinter(catalog: OrcaCatalog | null, scope: ProfileScope, printer?: OrcaProfile) {
+export function profilesForPrinter(catalog: OrcaCatalog | null, scope: ProfileScope, printer?: OrcaProfile, tool = 1) {
   if (scope !== 'machine' && !printer) return [];
   const names = printer ? [printer.name, ...printer.chain] : [];
   return catalog?.profiles.filter(profile => profile.scope === scope && (scope === 'machine'
-    || profile.compatiblePrinters.length === 0 || profile.compatiblePrinters.some(name => names.includes(name)))) ?? [];
+    || ((profile.compatiblePrinters.length === 0 || profile.compatiblePrinters.some(name => names.includes(name)))
+      && compatibilityResult(profile.compatibilityCondition ?? '', { ...printer?.compatibilitySettings, nozzle_diameter: [printer?.nozzleDiameters[tool - 1]] }) === true))) ?? [];
+}
+
+export function printerExportIssue(printer?: OrcaProfile) {
+  if (!printer) return 'Choose a printer in Orca setup.';
+  if (!printer.nozzleDiameters.length || printer.nozzleDiameters.length > 64 || printer.nozzleDiameters.some(n => !Number.isFinite(Number(n)) || Number(n) <= 0)) return 'The selected printer has an invalid or unsupported nozzle configuration.';
+  return '';
+}
+
+export function currentOrcaSelection(catalog: OrcaCatalog): OrcaSelection {
+  const result = { ...emptyOrcaSelection };
+  for (const scope of ['machine', 'filament', 'process'] as const) {
+    const printer = catalog.profiles.find(p => p.id === result.machine);
+    const matches = profilesForPrinter(catalog, scope, printer).filter(p => !p.issue && p.name === catalog.current?.[scope]);
+    const users = matches.filter(p => p.source === 'user');
+    const choices = users.length ? users : matches;
+    if (choices.length === 1) result[scope] = choices[0].id;
+  }
+  const beds: Record<string, string> = { '1': 'cool_plate_temp', '2': 'eng_plate_temp', '3': 'hot_plate_temp', '4': 'textured_plate_temp', '5': 'supertack_plate_temp' };
+  const bed = beds[catalog.current?.curr_bed_type ?? ''];
+  if (catalog.profiles.find(p => p.id === result.filament)?.bedKeys.includes(bed)) result.bed = bed;
+  return result;
 }
 
 // A project cannot supply executable/config paths. Match only the local, scanned catalog.

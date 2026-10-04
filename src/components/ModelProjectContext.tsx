@@ -19,6 +19,8 @@ type ModelProjectContextValue = {
   openModelPicker: () => void;
   clearImportedModel: () => void;
   updateTransform: (transform: ModelTransform) => void;
+  activeTool: string | null; setActiveTool: Dispatch<SetStateAction<string | null>>;
+  uniformScale: boolean; setUniformScale: Dispatch<SetStateAction<boolean>>;
   inputs: ProjectInputs;
   setInputs: Dispatch<SetStateAction<ProjectInputs>>;
   historicalReview: SavedReview | null;
@@ -42,6 +44,8 @@ export function ModelProjectProvider({ children }: { children: ReactNode }) {
   const [inputs, setInputs] = useState<ProjectInputs>(newInputs);
   const [historicalReview, setHistoricalReview] = useState<SavedReview | null>(null);
   const [origin, setOrigin] = useState<'import' | 'project'>('import');
+  const [activeTool, setActiveTool] = useState<string | null>(null);
+  const [uniformScale, setUniformScale] = useState(true);
 
   useEffect(() => {
     activeModelRef.current = importedModel;
@@ -66,6 +70,7 @@ export function ModelProjectProvider({ children }: { children: ReactNode }) {
     const next = applyModelTransform(model, transform);
     activeModelRef.current = next;
     setImportedModel(next);
+    setInputs(current => ({ ...current, orientationConfirmed: false }));
   }
 
   function clearImportedModel() {
@@ -132,7 +137,7 @@ export function ModelProjectProvider({ children }: { children: ReactNode }) {
 
   return (
     <ModelProjectContext.Provider
-      value={{ importedModel, importStatus, importError, openModelPicker, clearImportedModel, updateTransform, inputs, setInputs, historicalReview, setHistoricalReview, origin, replaceProject }}
+      value={{ importedModel, importStatus, importError, openModelPicker, clearImportedModel, updateTransform, inputs, setInputs, historicalReview, setHistoricalReview, origin, replaceProject, activeTool, setActiveTool, uniformScale, setUniformScale }}
     >
       <input
         ref={inputRef}
