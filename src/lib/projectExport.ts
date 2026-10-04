@@ -3,10 +3,12 @@ import { zip, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import type { ImportedModel } from './modelImport.ts';
 import { sceneUnitsPerMm, plateSurfaceSceneY } from './modelImport.ts';
 import type { BuildVolume, OrcaProfile, ResolvedProfile } from './orca.ts';
+import { validatedProjectSettings, type ExportValidation } from './registryExport.ts';
 
 export type ExportSetup = {
   printer: OrcaProfile; filament: OrcaProfile; process: OrcaProfile;
   volume: BuildVolume; bed: string; resolved: ResolvedProfile[];
+  validation?: ExportValidation;
 };
 const bedTypes: Record<string, string> = {
   cool_plate_temp: 'Cool Plate', eng_plate_temp: 'Engineering Plate', hot_plate_temp: 'High Temp Plate',
@@ -59,11 +61,15 @@ export function projectSettings(setup: ExportSetup) {
     settings.extruder_printable_height = ['0'];
     compatibilityAdjustments.push('Empty extruder_printable_height serialized as the single-nozzle Orca default ["0"].');
   }
-  return { settings, originals: selected, compatibilityAdjustments };
+  if (setup.validation) {
+    const checked = validatedProjectSettings(settings, selected[0], setup.validation);
+    return { settings: checked.settings, originals: selected, compatibilityAdjustments, validationReport: checked.review };
+  }
+  return { settings, originals: selected, compatibilityAdjustments, validationReport: null };
 }
 
 export function projectEntries(model: ImportedModel, setup: ExportSetup) {
-  const { settings, originals, compatibilityAdjustments } = projectSettings(setup);
+  const { settings, originals, compatibilityAdjustments, validationReport } = projectSettings(setup);
   const vertices: string[] = [], triangles: string[] = [];
   const point = new Vector3();
   const lower = [Infinity, Infinity, Infinity], upper = [-Infinity, -Infinity, -Infinity];
@@ -117,8 +123,8 @@ export function projectEntries(model: ImportedModel, setup: ExportSetup) {
     'Metadata/model_settings.config': `<?xml version="1.0" encoding="UTF-8"?><config><object id="2"><metadata key="name" value="${name}"/><metadata key="extruder" value="1"/><part id="1" subtype="normal_part"><metadata key="name" value="${name}"/><metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/></part></object><plate><metadata key="plater_id" value="1"/><metadata key="plater_name" value="AutoSlicer"/><metadata key="locked" value="false"/><model_instance><metadata key="object_id" value="2"/><metadata key="instance_id" value="0"/></model_instance></plate></config>`,
     'Metadata/project_settings.config': JSON.stringify(settings, null, 2),
     // Preserve even colliding unknown profile fields without exposing local profile paths/accounts.
-    'Metadata/autoslicer_base_profiles.json': JSON.stringify({ mode: 'Unchanged base profiles; no optimization or manual overrides applied',
-      compatibilityAdjustments, printer: originals[0], process: originals[1], filament: originals[2] }, null, 2)
+    'Metadata/autoslicer_base_profiles.json': JSON.stringify({ mode: validationReport ? 'Offline mock recommendations and exact overrides, revalidated at export' : 'Unchanged base profiles; no optimization or manual overrides applied',
+      validationReport, compatibilityAdjustments, printer: originals[0], process: originals[1], filament: originals[2] }, null, 2)
   };
 }
 

@@ -13,7 +13,9 @@
     "preview": "vite preview",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
-    "test:project": "node --test backend/project.test.mjs"
+    "test:project": "node --test backend/project.test.mjs",
+    "test:nonai": "node --test backend/nonai.test.mjs",
+    "test": "node --test backend/*.test.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^9.122.0",

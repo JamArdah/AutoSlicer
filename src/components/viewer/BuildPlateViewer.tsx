@@ -2,7 +2,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, OrbitControls, Text } from "@react-three/drei";
 import { AlertTriangle, Box as BoxIcon, Loader2, RefreshCw, Trash2 } from "lucide-react";
-import { Box3, MOUSE, Quaternion, Shape, TOUCH, Vector3 } from "three";
+import { Box3, MOUSE, Shape, TOUCH, Vector3 } from "three";
+import { rotatePlateView } from "../../lib/viewerOrbit";
 import { sceneUnitsPerMm, type ImportedModel } from "../../lib/modelImport";
 import { useModelProject } from "../ModelProjectContext";
 import { useProjectFile } from "../ProjectFileContext";
@@ -210,6 +211,7 @@ function ImportedModelCameraFramer({
     const distance = Math.max(12, Math.min(fittedDistance, maxZoomDistance - 1));
 
     camera.position.copy(target).add(direction.multiplyScalar(distance));
+    camera.up.set(0, 1, 0);
     camera.lookAt(target);
     camera.updateProjectionMatrix();
 
@@ -338,15 +340,10 @@ function PlateCenteredRotateControls({ controlsRef }: { controlsRef: RefObject<a
     pitch: number;
     cameraOffset: Vector3;
     targetOffset: Vector3;
-    rightAxis: Vector3;
-    upVector: Vector3;
   } | null>(null);
 
   useEffect(() => {
     const element = gl.domElement;
-    const yawAxis = new Vector3(0, 1, 0);
-    const yawQuaternion = new Quaternion();
-    const pitchQuaternion = new Quaternion();
 
     function consumePointerEvent(event: PointerEvent) {
       event.preventDefault();
@@ -362,31 +359,7 @@ function PlateCenteredRotateControls({ controlsRef }: { controlsRef: RefObject<a
         return;
       }
 
-      const rotatedCameraOffset = drag.cameraOffset.clone();
-      const rotatedTargetOffset = drag.targetOffset.clone();
-      const rotatedRightAxis = drag.rightAxis.clone();
-      const rotatedUpVector = drag.upVector.clone();
-
-      if (drag.yaw !== 0) {
-        yawQuaternion.setFromAxisAngle(yawAxis, drag.yaw);
-        rotatedCameraOffset.applyQuaternion(yawQuaternion);
-        rotatedTargetOffset.applyQuaternion(yawQuaternion);
-        rotatedRightAxis.applyQuaternion(yawQuaternion);
-        rotatedUpVector.applyQuaternion(yawQuaternion);
-      }
-
-      if (drag.pitch !== 0) {
-        pitchQuaternion.setFromAxisAngle(rotatedRightAxis.normalize(), drag.pitch);
-        rotatedCameraOffset.applyQuaternion(pitchQuaternion);
-        rotatedTargetOffset.applyQuaternion(pitchQuaternion);
-        rotatedUpVector.applyQuaternion(pitchQuaternion);
-      }
-
-      camera.position.copy(buildPlateOrbitTargetVector).add(rotatedCameraOffset);
-      controls.target.copy(buildPlateOrbitTargetVector).add(rotatedTargetOffset);
-      camera.up.copy(rotatedUpVector.normalize());
-      camera.lookAt(controls.target);
-      camera.updateMatrixWorld();
+      drag.pitch = rotatePlateView(camera, controls.target, buildPlateOrbitTargetVector, drag.cameraOffset, drag.targetOffset, drag.yaw, drag.pitch);
       invalidate();
     }
 
@@ -410,9 +383,7 @@ function PlateCenteredRotateControls({ controlsRef }: { controlsRef: RefObject<a
         yaw: 0,
         pitch: 0,
         cameraOffset: camera.position.clone().sub(buildPlateOrbitTargetVector),
-        targetOffset: controls.target.clone().sub(buildPlateOrbitTargetVector),
-        rightAxis: new Vector3(1, 0, 0).applyQuaternion(camera.quaternion).normalize(),
-        upVector: camera.up.clone().normalize()
+        targetOffset: controls.target.clone().sub(buildPlateOrbitTargetVector)
       };
 
       try {

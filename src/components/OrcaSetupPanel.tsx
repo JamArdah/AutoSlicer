@@ -6,6 +6,8 @@ export function OrcaSetupPanel() {
   const orca = useOrca();
   const [appPath, setAppPath] = useState(orca.appPath);
   const [configPath, setConfigPath] = useState(orca.configPath);
+  const [version, setVersion] = useState(orca.orcaVersion);
+  const [versionMessage, setVersionMessage] = useState('');
   useEffect(() => { setAppPath(orca.appPath); setConfigPath(orca.configPath); }, [orca.appPath, orca.configPath]);
   const issues = orca.catalog?.profiles.filter(p => p.issue) ?? [];
   return (
@@ -29,6 +31,8 @@ export function OrcaSetupPanel() {
       {orca.catalog ? (
         <section className="settings-card">
           <h4>Choose your base setup</h4>
+          <p>Orca version: {orca.orcaVersion || 'Not detected'}. Registry-based changes require a supported version.</p>
+          {!orca.catalog.appVersion && <><label>Confirm installed Orca version<input value={version} maxLength={30} onChange={e => setVersion(e.target.value)} placeholder="Version from Orca’s About dialog"/></label><button onClick={() => { try { orca.confirmVersion(version.trim()); setVersionMessage('Version saved for this installation. Check it again after updating Orca.'); } catch (e) { setVersionMessage(String(e)); } }}>Confirm Orca version</button>{versionMessage && <p role="status">{versionMessage}</p>}</>}
           {(['machine', 'filament', 'process'] as ProfileScope[]).map(scope => (
             <label key={scope}>{scope === 'machine' ? 'Printer / nozzle variant' : scope === 'filament' ? 'Filament profile' : 'Process profile'}
               <select value={orca.selection[scope]} disabled={scope !== 'machine' && !orca.printer} onChange={event => orca.choose(scope, event.target.value)}>

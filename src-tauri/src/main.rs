@@ -58,6 +58,28 @@ async fn save_3mf(app: tauri::AppHandle, file_name: String, data: Vec<u8>, app_p
 }
 
 #[tauri::command]
+async fn restore_history_export(app: tauri::AppHandle, id: String, data: Vec<u8>) -> Result<String, String> {
+    if id.len() != 36 || !id.chars().all(|c| c.is_ascii_hexdigit() || c == '-') { return Err("Invalid history id.".into()); }
+    tauri::async_runtime::spawn_blocking(move || {
+        let directory = app.path().app_local_data_dir().map_err(|_| "Local app storage is unavailable.")?.join("history-open");
+        std::fs::create_dir_all(&directory).map_err(|_| "Could not create local history storage.")?;
+        let path = directory.join(format!("{}.3mf", id));
+        project_storage::write_project(&path, &data)?;
+        app.state::<SavedProjects>().0.lock().map_err(|_| "Saved-project tracking failed.")?.insert(path.clone());
+        Ok(path.to_string_lossy().into_owned())
+    }).await.map_err(|_| "History reopening stopped unexpectedly.".to_string())?
+}
+
+#[tauri::command]
+async fn delete_history_export(app: tauri::AppHandle, id: String) -> Result<(), String> {
+    if id.len() != 36 || !id.chars().all(|c| c.is_ascii_hexdigit() || c == '-') { return Err("Invalid history id.".into()); }
+    let path = app.path().app_local_data_dir().map_err(|_| "Local app storage is unavailable.")?.join("history-open").join(format!("{}.3mf", id));
+    if path.exists() { std::fs::remove_file(&path).map_err(|_| "Close Orca before deleting this cached history file.")?; }
+    app.state::<SavedProjects>().0.lock().map_err(|_| "Saved-project tracking failed.")?.remove(&path);
+    Ok(())
+}
+
+#[tauri::command]
 async fn open_in_orca(app: tauri::AppHandle, app_path: String, project_path: String) -> Result<(), String> {
     let path = std::path::PathBuf::from(project_path);
     if !app.state::<SavedProjects>().0.lock().map_err(|_| "Saved-project tracking failed.")?.contains(&path) || !path.is_file() {
@@ -106,7 +128,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(SavedProjects::default())
         .manage(EditableProjects::default())
-        .invoke_handler(tauri::generate_handler![orca_read, save_3mf, open_in_orca, open_autoslicer_project, save_autoslicer_project])
+        .invoke_handler(tauri::generate_handler![orca_read, save_3mf, open_in_orca, restore_history_export, delete_history_export, open_autoslicer_project, save_autoslicer_project])
         .run(tauri::generate_context!())
         .expect("error while running AutoSlicer");
 }

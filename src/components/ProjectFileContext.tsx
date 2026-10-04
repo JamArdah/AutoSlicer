@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { Clock3, FileBox, RotateCcw, ShieldCheck } from 'lucide-react';
 import { decodeProject, encodeProject, maximumProjectBytes, type ProjectSetup } from '../lib/projectFile';
 import { disposeObject3D } from '../lib/modelImport';
 import { parseManualValue, validateSetting } from '../lib/settingValidation';
@@ -8,7 +9,7 @@ import { useModelProject } from './ModelProjectContext';
 import { useOrca } from './OrcaContext';
 import { useValidation } from './ValidationContext';
 import { useLocalData } from './LocalDataContext';
-import { readLocalFile, type LibraryRecord } from '../lib/localData';
+import { readLocalFile, policyVersion, type LibraryRecord } from '../lib/localData';
 
 type ProjectFileActions = {
   save: (as?: boolean) => Promise<boolean>; open: () => void; newProject: () => void;
@@ -26,6 +27,8 @@ export function ProjectFileProvider({ children }: { children: ReactNode }) {
   const local = useLocalData();
   const [recovery, setRecovery] = useState(() => local.records.find(record => record.kind === 'recovery') ?? null);
   const autosaving = useRef(false);
+  const lastAutosave = useRef('');
+  const [autosaveTick, setAutosaveTick] = useState(0);
   const projectEpoch = useRef(0);
   const [recoveryMessage, setRecoveryMessage] = useState('');
   const [path, setPath] = useState<string | null>(null);
@@ -63,7 +66,7 @@ export function ProjectFileProvider({ children }: { children: ReactNode }) {
     for (const record of local.records.filter(r => r.kind === 'recent' && r.id !== existing?.id).slice(9)) await local.remove(record.id);
   }
   useEffect(() => {
-    if (!local.preferences.autosave || recovery || !dirty || !importedModel || importStatus !== 'ready' || busy || prompt) return;
+    if (!local.preferences.autosave || recovery || !dirty || !importedModel || importStatus !== 'ready' || busy || prompt || lastAutosave.current === stamp) return;
     let cancelled = false;
     const timer = window.setTimeout(async () => {
       if (autosaving.current) return;
@@ -72,19 +75,19 @@ export function ProjectFileProvider({ children }: { children: ReactNode }) {
       try {
         const bytes = await encodeProject(importedModel, { inputs, setup: snapshotSetup(), overrides: validation.overrides, review: historicalReview });
         if (cancelled || epoch !== projectEpoch.current) return;
-        await local.put({ id: 'recovery', kind: 'recovery', name: fileName || `${importedModel.fileName}.autoslicer`, date: new Date().toISOString(), details: {} }, { project: bytes });
+        await local.put({ id: 'recovery', kind: 'recovery', name: (fileName || `${importedModel.fileName}.autoslicer`).slice(0, 180), date: new Date().toISOString(), details: {} }, { project: bytes });
         if (epoch !== projectEpoch.current) await local.remove('recovery');
-        else setRecoveryMessage('Recovery copy saved locally.');
+        else { lastAutosave.current = stamp; setRecoveryMessage('Recovery copy saved locally.'); }
       } catch (e) { if (!cancelled) setRecoveryMessage(`Recovery save failed: ${String(e)}`); }
-      finally { autosaving.current = false; }
+      finally { autosaving.current = false; if (stampRef.current !== stamp) setAutosaveTick(value => value + 1); }
     }, 2000);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [stamp, dirty, busy, prompt, recovery, local.preferences.autosave]);
-  async function clearRecovery() { projectEpoch.current += 1; await local.remove('recovery'); setRecovery(null); setRecoveryMessage(''); }
+  }, [stamp, dirty, busy, prompt, recovery, local.preferences.autosave, autosaveTick]);
+  async function clearRecovery() { projectEpoch.current += 1; lastAutosave.current = ''; await local.remove('recovery'); setRecovery(null); setRecoveryMessage(''); }
   function openLocal(record: LibraryRecord) {
     void withGuard(async () => {
       busyRef.current = true; setBusy(true);
-      try { await load(await readLocalFile(record.id, 'project'), null, record.name); if (record.kind === 'recovery') setBaseline(''); await clearRecovery(); window.location.hash = 'new-project'; }
+      try { await load(await readLocalFile(record.id, 'project'), null, record.name.endsWith('.autoslicer') ? record.name : `${record.name.replace(/\.[^.]+$/, '')}.autoslicer`); if (record.kind === 'recovery') { restoredId.current = null; setBaseline(''); } await clearRecovery(); window.location.hash = 'new-project'; }
       finally { busyRef.current = false; setBusy(false); }
     });
   }
@@ -106,7 +109,7 @@ export function ProjectFileProvider({ children }: { children: ReactNode }) {
     if (isTauri()) void getCurrentWindow().onCloseRequested(event => {
       if (current.current.dirty || busyRef.current || guardRef.current) {
         event.preventDefault();
-        void current.current.withGuard(() => getCurrentWindow().destroy());
+        void current.current.withGuard(async () => { await clearRecovery(); await getCurrentWindow().destroy(); });
       }
     }).then(stop => { if (disposed) stop(); else unlisten = stop; }).catch(() => setError('Close protection could not start. Save your project before closing AutoSlicer.'));
     return () => { disposed = true; unlisten?.(); window.removeEventListener('beforeunload', beforeUnload); };
@@ -160,7 +163,7 @@ export function ProjectFileProvider({ children }: { children: ReactNode }) {
   }
 
   async function withGuard(action: () => void | Promise<void>) {
-    if (busyRef.current || guardRef.current || importStatus === 'loading') return;
+    if (busyRef.current || guardRef.current || importStatus === 'loading' || local.preferences.consentVersion !== policyVersion) return;
     guardRef.current = true;
     try {
       if (dirty) {
@@ -228,11 +231,28 @@ export function ProjectFileProvider({ children }: { children: ReactNode }) {
   const newProject = () => { void withGuard(async () => { await clearRecovery(); modelState.clearImportedModel(); validation.replaceOverrides([]); setPath(null); setFileName(''); setBaseline(''); setMessage('New project ready.'); }); };
   const quit = () => { void withGuard(async () => { await clearRecovery(); if (isTauri()) await getCurrentWindow().destroy(); else setMessage('You can now close this browser tab.'); }); };
 
-  return <ProjectFileContext.Provider value={{ save, openLocal, open: () => { void withGuard(openNative); }, newProject, importModel: () => { void withGuard(async () => { await clearRecovery(); modelState.openModelPicker(); }); }, quit, dirty, busy: busy || prompt, fileName, message: message || recoveryMessage, error: error || modelState.importError || '' }}>
+  return <ProjectFileContext.Provider value={{ save, openLocal, open: () => { void withGuard(openNative); }, newProject, importModel: () => { void withGuard(modelState.openModelPicker); }, quit, dirty, busy: busy || prompt || !!recovery, fileName, message: message || recoveryMessage, error: error || modelState.importError || '' }}>
     <input className="model-file-input" ref={inputRef} type="file" accept=".autoslicer" aria-label="Open an AutoSlicer project" onChange={openBrowser}/>
-    <div className="project-file-workspace" {...(busy || prompt ? { inert: '' } : {})}>{children}</div>
-    {recovery && <div className="mock-modal-backdrop"><section className="mock-modal" role="dialog" aria-modal="true" aria-label="Recover project"><h2>Recover unsaved work?</h2><p>{recovery.name} · {new Date(recovery.date).toLocaleString()}</p><p>This copy stays local and opens as an untitled project. Your saved project file is not overwritten.</p>
-      {error && <p role="alert">{error}</p>}<button disabled={busy} onClick={() => openLocal(recovery)}>Recover project</button><button disabled={busy} onClick={() => { void clearRecovery().catch(e => setError(String(e))); }}>Discard recovery copy</button></section></div>}
+    <div className="project-file-workspace" {...(busy || prompt || recovery ? { inert: '' } : {})}>{children}</div>
+    {recovery && <div className="mock-modal-backdrop"><section className="mock-modal recovery-dialog" role="dialog" aria-modal="true" aria-labelledby="recovery-title" aria-describedby="recovery-description">
+      <header className="recovery-dialog__header">
+        <span className="recovery-dialog__icon" aria-hidden="true"><RotateCcw size={23}/></span>
+        <div><span className="recovery-dialog__eyebrow">Project recovery</span><h2 id="recovery-title">Recover unsaved work?</h2></div>
+      </header>
+      <div className="recovery-dialog__body">
+        <p id="recovery-description">Pick up where you left off with your latest autosaved copy.</p>
+        <div className="recovery-dialog__project">
+          <FileBox size={23} aria-hidden="true"/>
+          <div><strong>{recovery.name}</strong><span className="recovery-dialog__date"><Clock3 size={12} aria-hidden="true"/>Last autosaved <time dateTime={recovery.date}>{new Date(recovery.date).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</time></span></div>
+        </div>
+        <p className="recovery-dialog__note"><ShieldCheck size={16} aria-hidden="true"/><span>This copy stays on your device. It opens as an untitled project, leaving your saved file unchanged.</span></p>
+        {error && <p className="recovery-dialog__error" role="alert">{error}</p>}
+      </div>
+      <footer className="recovery-dialog__actions">
+        <button className="recovery-dialog__button" type="button" aria-label="Discard recovery copy" disabled={busy} onClick={() => { void clearRecovery().catch(e => setError(String(e))); }}>Discard copy</button>
+        <button className="recovery-dialog__button recovery-dialog__button--primary" type="button" autoFocus disabled={busy} onClick={() => openLocal(recovery)}><RotateCcw size={15} aria-hidden="true"/>Recover project</button>
+      </footer>
+    </section></div>}
     {busy && <div className="mock-modal-backdrop project-file-dialog"><section className="mock-modal" role="status" aria-live="polite"><div className="mock-modal__body">Saving or opening your project…</div></section></div>}
     {prompt && <div className="mock-modal-backdrop project-file-dialog"><section className="mock-modal" role="dialog" aria-modal="true" aria-labelledby="unsaved-title">
       <header className="mock-modal__header"><h2 id="unsaved-title">Save your changes?</h2></header>

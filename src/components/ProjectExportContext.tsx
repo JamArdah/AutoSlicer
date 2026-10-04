@@ -4,21 +4,28 @@ import { X } from 'lucide-react';
 import { useModelProject } from './ModelProjectContext';
 import { useOrca } from './OrcaContext';
 import { bedLabels } from '../lib/orca';
-import { generateProject } from '../lib/projectExport';
+import { generateProject, projectSettings, type ExportSetup } from '../lib/projectExport';
+import { unknownSettings } from '../lib/settingRegistry';
+import { encodeProject } from '../lib/projectFile';
+import { useLocalData } from './LocalDataContext';
+import { useValidation } from './ValidationContext';
 
 const ProjectExportContext = createContext<{ openExport: (onLaunch?: () => void) => void } | null>(null);
 
 export function ProjectExportProvider({ children }: { children: ReactNode }) {
-  const { importedModel, importStatus } = useModelProject();
-  const { ready, printer, filament, process, buildVolume, selection, resolved, catalog } = useOrca();
+  const { importedModel, importStatus, inputs, historicalReview } = useModelProject();
+  const local = useLocalData();
+  const validation = useValidation();
+  const { ready, printer, filament, process, buildVolume, selection, resolved, catalog, orcaVersion } = useOrca();
   const [visible, setVisible] = useState(false);
+  const [applyChanges, setApplyChanges] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [saved, setSaved] = useState<{ path: string; appPath: string; stamp: string } | null>(null);
   const busyRef = useRef(false);
   const onLaunchRef = useRef<(() => void) | undefined>();
-  const stamp = JSON.stringify([importedModel?.id, importedModel?.revision, selection, resolved, catalog?.appPath]);
+  const stamp = JSON.stringify([importedModel?.id, importedModel?.revision, inputs, selection, resolved, catalog?.appPath, orcaVersion, validation.fingerprint, applyChanges]);
   useEffect(() => { setSaved(null); setMessage(''); setError(null); }, [stamp]);
   const canSave = ready && !!importedModel && importStatus === 'ready';
 
@@ -33,12 +40,36 @@ export function ProjectExportProvider({ children }: { children: ReactNode }) {
     try {
       // Give React a frame to display the busy state before serializing geometry.
       await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-      const data = await generateProject(importedModel, { printer, filament, process, volume: buildVolume, bed: selection.bed, resolved });
+      const registry = validation.registry;
+      if (registry && !registry.testOnly && validation.overrides.length && !applyChanges) throw new Error('Enable validated changes to enforce your real Manual Overrides, or remove them before exporting a base project.');
+      if (applyChanges && (!registry || registry.testOnly || !validation.review || validation.review.fingerprint !== validation.fingerprint)) throw new Error('Load a production registry and run a fresh offline review before exporting changes.');
+      const exportSetup: ExportSetup = { printer, filament, process, volume: buildVolume, bed: selection.bed, resolved,
+        validation: applyChanges && registry && validation.review ? { registry, overrides: validation.overrides, recommendations: validation.review.recommendations, deep: validation.review.deep, triggers: validation.review.triggers, orcaVersion } : undefined };
+      const exportedSettings = projectSettings(exportSetup);
+      const data = await generateProject(importedModel, exportSetup);
       const stem = importedModel.fileName.replace(/\.[^.]+$/, '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 110) || 'model';
       const fileName = `${stem}-autoslicer.3mf`;
+      const snapshot = await encodeProject(importedModel, { inputs, overrides: validation.overrides, review: historicalReview,
+        setup: { selection, names: { machine: printer.name, filament: filament.name, process: process.name } } });
+      async function recordExport(path: string | null) {
+        try {
+          await local.put({ id: crypto.randomUUID(), kind: 'history', name: importedModel!.fileName, date: new Date().toISOString(), details: {
+            printer: printer!.name, nozzle: resolved.find(p => p.id === selection.machine)?.settings.nozzle_diameter,
+            material: filament!.material.join(', ') || filament!.name, filament: filament!.name, process: process!.name, bed: selection.bed,
+            goal: inputs.description || inputs.reviewGoal, prompt: inputs.prompt, answers: inputs.answers,
+            dimensions: importedModel!.dimensionsMm, transform: importedModel!.transform, presets: inputs.selectedPresets,
+            depth: inputs.aiPassType, analysisMode: local.preferences.analysisMode, provider: 'Offline MockProvider / base export', model: null,
+            credits: null, path, overrides: validation.overrides, overrideApplication: applyChanges ? 'Production registry changes revalidated and applied' : 'Base export; no test keys applied',
+            review: exportedSettings.validationReport ?? historicalReview, compatibilityAdjustments: exportedSettings.compatibilityAdjustments,
+            registryVersion: registry?.version ?? null, orcaVersion: orcaVersion || null,
+            unknownKeys: registry ? unknownSettings(registry, exportedSettings.settings) : Object.keys(exportedSettings.settings),
+            lessons: local.preferences.useLessons ? local.records.filter(r => r.kind === 'lesson' && r.enabled).map(r => r.lesson) : []
+          } }, { export: data, project: snapshot });
+        } catch (e) { setError(`The export was saved, but its local history copy failed: ${String(e)}`); }
+      }
       if (isTauri()) {
         const path = await invoke<string | null>('save_3mf', { fileName, data: Array.from(data), appPath: catalog.appPath, configPath: catalog.configPath });
-        if (path) { setSaved({ path, appPath: catalog.appPath, stamp }); setMessage('Project saved. You can now open it in OrcaSlicer.'); }
+        if (path) { setSaved({ path, appPath: catalog.appPath, stamp }); setMessage('Project saved. You can now open it in OrcaSlicer.'); await recordExport(path); }
         else setMessage('Save cancelled.');
       } else {
         const url = URL.createObjectURL(new Blob([new Uint8Array(data).buffer], { type: 'application/vnd.ms-package.3dmanufacturing-3dmodel+xml' }));
@@ -46,6 +77,7 @@ export function ProjectExportProvider({ children }: { children: ReactNode }) {
         document.body.append(anchor); anchor.click(); anchor.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 60000);
         setMessage('Download requested. Open the downloaded project in OrcaSlicer to review it.');
+        await recordExport(null);
       }
     } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); setMessage(''); }
     finally { busyRef.current = false; setBusy(false); }
@@ -70,6 +102,7 @@ export function ProjectExportProvider({ children }: { children: ReactNode }) {
           <button type="button" aria-label="Close export" disabled={busy} onClick={() => setVisible(false)}><X size={16}/></button></header>
         <div className="mock-modal__body">
           <p>Creates an experimental, single-plate Orca project using your model’s current placement and selected base profiles, with project compatibility formatting. Test-registry recommendations and Manual Overrides are preview-only and are not applied to this export.</p>
+          <label className="validation-checkbox"><input type="checkbox" checked={applyChanges} disabled={!validation.registry || validation.registry.testOnly} onChange={e => setApplyChanges(e.target.checked)}/>Apply validated offline recommendations and real Manual Overrides (requires a production registry and fresh review)</label>
           <p>The corrected test project opens successfully in OrcaSlicer 2.4.2. Compatibility with other models and setups still needs verification.</p>
           <dl><dt>Model</dt><dd>{importedModel?.fileName ?? 'Import a model first'}</dd>
             <dt>Printer</dt><dd>{printer?.name ?? 'Choose Orca setup'}</dd>

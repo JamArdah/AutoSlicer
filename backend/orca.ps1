@@ -198,7 +198,9 @@ function Invoke-OrcaRequest($Request) {
         })
     }
     if ($profiles.Count -eq 0) { throw 'No usable profile files found. Check the installation and configuration folders.' }
-    return @{ appPath = $paths.appPath; configPath = $paths.configPath; profiles = @($profiles | Sort-Object @{Expression={ $_['scope'] }}, @{Expression={ $_['name'] }}, @{Expression={ $_['id'] }}); warnings = @($catalog.warnings); scannedAt = [DateTime]::UtcNow.ToString('o') }
+    $version = [string](Get-Item -LiteralPath $paths.appPath).VersionInfo.ProductVersion
+    $appVersion = $(if ($version -match '(\d+\.\d+\.\d+)') { $Matches[1] } else { '' })
+    return @{ appPath = $paths.appPath; appVersion = $appVersion; configPath = $paths.configPath; profiles = @($profiles | Sort-Object @{Expression={ $_['scope'] }}, @{Expression={ $_['name'] }}, @{Expression={ $_['id'] }}); warnings = @($catalog.warnings); scannedAt = [DateTime]::UtcNow.ToString('o') }
 }
 
 if (-not $LibraryOnly) {

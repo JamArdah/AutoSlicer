@@ -97,6 +97,7 @@ export async function putRecord(value: LibraryRecord, files: Record<string, Uint
   const tx = connection.transaction(['records', 'files'], 'readwrite');
   const done = complete(tx);
   tx.objectStore('records').put(record);
+  if (Object.keys(files).some(part => part.startsWith('photo-'))) for (let i = 0; i < 5; i++) tx.objectStore('files').delete(`${record.id}:photo-${i}`);
   for (const [part, data] of Object.entries(files)) tx.objectStore('files').put(data, `${record.id}:${part}`);
   await done;
 }

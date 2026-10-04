@@ -12,7 +12,7 @@ export function RecommendationReview() {
   const [error, setError] = useState('');
   if (!registry) return <p role="alert">Registry unavailable: {registryError}</p>;
   return <section className="validation-workspace" aria-label="Recommendation validation review">
-    <p>Offline MockProvider evaluates synthetic test settings. Accepted changes affect this preview only; Export 3MF uses unchanged real base profiles.</p>
+    <p>{registry.testOnly ? 'Offline MockProvider evaluates synthetic test settings. Accepted changes affect this preview only.' : 'Offline recommendations use registry common values. Review them before enabling validated changes in the export dialog. This is not model-specific AI optimization.'}</p>
     <label>Test print goal<input aria-label="Test print goal" value={description} onChange={event => setDescription(event.target.value)}/></label>
     <label className="validation-checkbox"><input type="checkbox" checked={deep} onChange={event => setDeep(event.target.checked)}/>Deep test pass (includes registry conditional/advanced tiers)</label>
     <button type="button" onClick={() => { try { runMock(description, deep, []); setError(''); } catch (reason) { setError(String(reason)); } }}>Run offline mock review</button>

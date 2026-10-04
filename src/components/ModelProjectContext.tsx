@@ -39,7 +39,7 @@ export function ModelProjectProvider({ children }: { children: ReactNode }) {
   const [importedModel, setImportedModel] = useState<ImportedModel | null>(null);
   const [importStatus, setImportStatus] = useState<ModelImportStatus>("idle");
   const [importError, setImportError] = useState<string | null>(null);
-  const [inputs, setInputs] = useState(newInputs);
+  const [inputs, setInputs] = useState<ProjectInputs>(newInputs);
   const [historicalReview, setHistoricalReview] = useState<SavedReview | null>(null);
   const [origin, setOrigin] = useState<'import' | 'project'>('import');
 

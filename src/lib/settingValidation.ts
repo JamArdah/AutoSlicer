@@ -7,6 +7,23 @@ export type Recommendation = { key: string; value: SettingValue; reason: string 
 export type ReviewRow = { key: string; value: unknown; reason: string; status: 'accepted' | 'rejected' | 'skipped'; message: string; tier?: string };
 export type Review = { settings: Record<string, unknown>; rows: ReviewRow[]; unknownKeys: string[]; overrideErrors: string[] };
 
+function relationshipErrors(entry: RegistryEntry, value: unknown, settings: Record<string, unknown>): string[] {
+  if (entry.test_only && !entry.constraints?.length) return []; // Sample annotations are explanatory, not production rules.
+  const errors: string[] = [];
+  const covered = new Set(entry.constraints?.map(rule => rule.key) ?? []);
+  if (entry.printer_limit) covered.add(entry.printer_limit.key);
+  for (const key of [...(entry.depends_on ?? []), ...(entry.conflicts ?? [])]) if (!covered.has(key)) errors.push(`Relationship to ${key} has no executable rule; change held for review.`);
+  for (const rule of entry.constraints ?? []) {
+    if (rule.when_value !== undefined && JSON.stringify(rule.when_value) !== JSON.stringify(value)) continue;
+    const other = Object.prototype.hasOwnProperty.call(settings, rule.key) ? settings[rule.key] : undefined;
+    const equal = JSON.stringify(other) === JSON.stringify(rule.value);
+    const okay = other !== undefined && (rule.operator === 'eq' ? equal : rule.operator === 'ne' ? !equal
+      : typeof other === 'number' && typeof rule.value === 'number' && (rule.operator === 'gte' ? other >= rule.value : other <= rule.value));
+    if (!okay) errors.push(`Requires ${rule.key} ${rule.operator} ${JSON.stringify(rule.value)}.`);
+  }
+  return errors;
+}
+
 function decimal(text: string): number {
   if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(text.trim())) throw new Error('Enter a finite decimal number.');
   const value = Number(text);
@@ -104,12 +121,30 @@ export function evaluateRecommendations(registry: SettingRegistry, base: Record<
     else if ((entry.evaluation_tier === 'advanced' && !options.deep) || (entry.evaluation_tier === 'conditional' && !options.deep && !entry.conditional_triggers?.some(trigger => options.triggers.includes(trigger)))) row.message = 'Not selected by registry evaluation tier/triggers.';
     else {
       const result = validateSetting(entry, value, printer);
+      if (entry.sensitive && !registry.testOnly) result.errors.push('Sensitive settings require an exact Manual Override; automated changes are held.');
+      result.valid = result.errors.length === 0;
       if (!result.valid) { row.status = 'rejected'; row.message = result.errors.join(' '); }
       else if (result.warnings.length) row.message = `${result.warnings.join(' ')} Recommendation held for manual review.`;
-      else { row.status = 'accepted'; row.message = 'Accepted into the local test preview.'; settings[key] = structuredClone(value); }
+      else { row.status = 'accepted'; row.message = registry.testOnly ? 'Accepted into the local test preview.' : 'Accepted by local validation; export revalidates before writing.'; settings[key] = structuredClone(value); }
     }
     rows.push(row);
   }
+  // Validate the combined result, then repeat after rollback so dependencies on
+  // a rejected change cannot remain accepted. Overrides block the whole result.
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const row of rows.filter(r => r.status === 'accepted')) {
+      const entry = registry.byKey.get(row.key)!;
+      const errors = relationshipErrors(entry, settings[row.key], settings);
+      if (errors.length) { row.status = 'rejected'; row.message = errors.join(' '); if (Object.prototype.hasOwnProperty.call(base, row.key)) settings[row.key] = structuredClone(base[row.key]); else delete settings[row.key]; changed = true; }
+    }
+  }
+  for (const override of overrides) {
+    const entry = registry.byKey.get(override.key);
+    if (entry) overrideErrors.push(...relationshipErrors(entry, override.value, settings).map(text => `${entry.display_name}: ${text}`));
+  }
+  if (overrideErrors.length) for (const row of rows) if (row.status === 'accepted') { row.status = 'rejected'; row.message = 'Invalid combined Manual Overrides block all changes.'; }
   return { settings: overrideErrors.length ? structuredClone(base) : settings, rows, unknownKeys: unknownSettings(registry, base), overrideErrors };
 }
 

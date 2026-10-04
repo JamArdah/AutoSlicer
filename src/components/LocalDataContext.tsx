@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { invoke, isTauri } from '@tauri-apps/api/core';
 import { checkPreferences, defaultPreferences, listRecords, putRecord, deleteRecord, policyVersion, type Preferences, type LibraryRecord } from '../lib/localData';
 type LocalState = { preferences: Preferences; updatePreferences: (change: Partial<Preferences>) => void;
   records: LibraryRecord[]; ready: boolean; error: string; put: (record: LibraryRecord, files?: Record<string, Uint8Array>) => Promise<void>; remove: (id: string) => Promise<void> };
@@ -23,7 +24,10 @@ export function LocalDataProvider({ children }: { children: ReactNode }) {
   async function put(record: LibraryRecord, files?: Record<string, Uint8Array>) {
     await putRecord(record, files); setRecords(current => [record, ...current.filter(value => value.id !== record.id)].sort((a, b) => b.date.localeCompare(a.date)));
   }
-  async function remove(id: string) { await deleteRecord(id); setRecords(current => current.filter(value => value.id !== id)); }
+  async function remove(id: string) {
+    if (isTauri() && records.some(r => r.id === id && r.kind === 'history')) await invoke('delete_history_export', { id });
+    await deleteRecord(id); setRecords(current => current.filter(value => value.id !== id));
+  }
   return <Context.Provider value={{ preferences, updatePreferences, records, ready, error, put, remove }}>{children}</Context.Provider>;
 }
 export function useLocalData() { const state = useContext(Context); if (!state) throw new Error('LocalDataProvider is required.'); return state; }
@@ -45,7 +49,11 @@ export function PrivacyControls({ setup = false }: { setup?: boolean }) {
 }
 export function PrivacyGate({ children }: { children: ReactNode }) {
   const { preferences, ready } = useLocalData();
+  const [entered, setEntered] = useState(false);
+  const accepted = preferences.consentVersion === policyVersion;
+  useEffect(() => { if (accepted) setEntered(true); }, [accepted]);
   if (!ready) return <main className="local-setup"><p>Reading local AutoSlicer data…</p></main>;
-  if (preferences.consentVersion !== policyVersion) return <main className="local-setup"><h1>Welcome to AutoSlicer</h1><h2>Privacy & AI Data Use</h2><PrivacyControls setup/></main>;
-  return <>{children}</>;
+  if (!accepted && !entered) return <main className="local-setup"><h1>Welcome to AutoSlicer</h1><h2>Privacy & AI Data Use</h2><PrivacyControls setup/></main>;
+  return <><div className="consent-workspace" {...(!accepted ? { inert: '' } : {})}>{children}</div>
+    {!accepted && <div className="mock-modal-backdrop"><section className="mock-modal local-report" role="dialog" aria-modal="true" aria-label="Review privacy agreement"><h2>Privacy agreement withdrawn</h2><p>Your current project is retained. Review the choices to resume.</p><PrivacyControls setup/></section></div>}</>;
 }

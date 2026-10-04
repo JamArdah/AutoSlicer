@@ -8,7 +8,7 @@ export type OrcaProfile = {
   nozzleDiameters: string[]; material: string[]; bedKeys: string[];
   buildVolume: BuildVolume | null; chain: string[]; issue: string | null;
 };
-export type OrcaCatalog = { appPath: string; configPath: string; scannedAt: string; profiles: OrcaProfile[]; warnings: string[] };
+export type OrcaCatalog = { appPath: string; appVersion?: string; configPath: string; scannedAt: string; profiles: OrcaProfile[]; warnings: string[] };
 export type OrcaSelection = { machine: string; filament: string; process: string; bed: string };
 export type ResolvedProfile = { id: string; settings: Record<string, unknown>; chain: string[] };
 export const emptyOrcaSelection: OrcaSelection = { machine: '', filament: '', process: '', bed: '' };

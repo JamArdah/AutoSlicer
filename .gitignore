@@ -3,5 +3,7 @@ dist
 .vite
 src-tauri/target
 .validation
+.playwright-cli
+output/playwright
 .DS_Store
 *.log

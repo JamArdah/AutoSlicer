@@ -18,7 +18,7 @@ fn destination(path: &Path, app_path: &str, config_path: &str) -> Result<PathBuf
     Ok(directory.join(path.file_name().ok_or("Invalid project filename.")?))
 }
 
-fn write_project(path: &Path, data: &[u8]) -> Result<(), String> {
+pub(crate) fn write_project(path: &Path, data: &[u8]) -> Result<(), String> {
     if data.len() > LIMIT || !data.starts_with(b"PK\x03\x04") { return Err("Invalid or oversized AutoSlicer project.".into()); }
     let temporary = path.parent().ok_or("Invalid directory.")?.join(format!(".autoslicer-{}-{}.tmp", std::process::id(),
         std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|_| "Clock error.")?.as_nanos()));

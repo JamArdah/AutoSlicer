@@ -25,7 +25,7 @@ export function ManualOverridesEditor() {
 
   if (!registry) return <p role="alert">Registry unavailable: {registryError}</p>;
   return <section className="validation-workspace" aria-label="Validated Manual Overrides">
-    <p>Test registry only. These exact values are enforced in the local mock preview and never applied to your real Orca export.</p>
+    <p>{registry.testOnly ? 'Test registry only. These exact values affect the mock preview and never enter a real Orca export.' : 'Production registry. Exact values are protected and revalidated when Apply validated changes is enabled in the export dialog.'}</p>
     {storageError && <p role="alert">{storageError}</p>}
     <form className="manual-override-form" onSubmit={submit}>
       <label>Registered setting<select aria-label="Registered setting" value={key} onChange={event => {
@@ -56,6 +56,6 @@ export function ManualOverridesEditor() {
           <button type="button" onClick={() => { try { removeOverride(override.key); setError(''); setMessage('Test override removed.'); } catch (reason) { setError(String(reason)); } }}>Remove override</button></div>
       </article>;
     })}
-    <small>Registry version {registry.version}; {registry.entries.length} synthetic definitions. Unknown Orca values stay unchanged.</small>
+    <small>Registry version {registry.version}; {registry.entries.length} {registry.testOnly ? 'synthetic' : 'production'} definitions. Unknown Orca values stay unchanged.</small>
   </section>;
 }

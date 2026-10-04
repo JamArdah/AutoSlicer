@@ -35,6 +35,16 @@ function useOrcaState() {
   const pendingSetup = useRef<ProjectSetup | null>(null);
   const [projectSetupWarnings, setProjectSetupWarnings] = useState<string[]>([]);
   const [profileRevision, setProfileRevision] = useState(0);
+  const [confirmedVersion, setConfirmedVersion] = useState<{ path: string; version: string }>(() => {
+    try { const v = JSON.parse(localStorage.getItem('autoslicer-orca-version-v1') ?? 'null'); if (typeof v?.path === 'string' && /^\d+\.\d+\.\d+$/.test(v?.version)) return v; } catch { /* Require a fresh confirmation. */ }
+    return { path: '', version: '' };
+  });
+  const orcaVersion = catalog?.appVersion || (confirmedVersion.path === catalog?.appPath ? confirmedVersion.version : '');
+  function confirmVersion(version: string) {
+    if (!catalog || !/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Enter the version shown in Orca’s About dialog, such as major.minor.patch.');
+    const value = { path: catalog.appPath, version };
+    localStorage.setItem('autoslicer-orca-version-v1', JSON.stringify(value)); setConfirmedVersion(value);
+  }
   function restoreSetup(setup: ProjectSetup) {
     setResolved([]);
     if (!catalog) { pendingSetup.current = setup; setSelection({ ...emptyOrcaSelection }); setProjectSetupWarnings(['Connect your local Orca setup to check the saved profile selections.']); return; }
@@ -116,7 +126,7 @@ function useOrcaState() {
   const ready = !!(catalog && printer && filament && process && filament.bedKeys.includes(selection.bed)
     && [selection.machine, selection.filament, selection.process].every(id => resolved.some(p => p.id === id)) && !resolving && !resolveError);
   return { appPath, configPath, catalog, selection, scanning, error, resolved, resolving, resolveError, storageError,
-    printer, filament, process, buildVolume, ready, scan, choose, restoreSetup, projectSetupWarnings };
+    printer, filament, process, buildVolume, ready, scan, choose, restoreSetup, projectSetupWarnings, orcaVersion, confirmVersion };
 }
 
 const OrcaContext = createContext<ReturnType<typeof useOrcaState> | null>(null);
