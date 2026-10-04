@@ -211,10 +211,10 @@ export function AIAssistantPanel() {
       return;
     }
 
-    if (transitionTimer.current) {
-      window.clearTimeout(transitionTimer.current);
+    for (const timer of [processingTimer, transitionTimer, optimizationCompleteTimer]) {
+      if (timer.current) window.clearTimeout(timer.current);
+      timer.current = null;
     }
-
     setFlowState("uploading");
     setModelFile(null);
     setOrientationConfirmed(false);
@@ -254,7 +254,7 @@ export function AIAssistantPanel() {
   }, [importedModel]);
 
   useEffect(() => {
-    if (importStatus !== "error" || !importError) {
+    if (!importError) {
       return;
     }
 

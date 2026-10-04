@@ -4,6 +4,8 @@ use std::collections::HashSet;
 use std::sync::Mutex;
 use tauri::{path::BaseDirectory, Manager};
 use tauri_plugin_dialog::DialogExt;
+mod project_storage;
+use project_storage::{EditableProjects, open_autoslicer_project, save_autoslicer_project};
 
 #[derive(Default)]
 struct SavedProjects(Mutex<HashSet<std::path::PathBuf>>);
@@ -103,7 +105,8 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(SavedProjects::default())
-        .invoke_handler(tauri::generate_handler![orca_read, save_3mf, open_in_orca])
+        .manage(EditableProjects::default())
+        .invoke_handler(tauri::generate_handler![orca_read, save_3mf, open_in_orca, open_autoslicer_project, save_autoslicer_project])
         .run(tauri::generate_context!())
         .expect("error while running AutoSlicer");
 }

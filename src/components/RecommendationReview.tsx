@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { useValidation } from './ValidationContext';
 import { displaySettingValue } from '../lib/settingValidation';
+import { useModelProject, useProjectInput } from './ModelProjectContext';
 
 export function RecommendationReview() {
-  const { registry, registryError, review, runMock } = useValidation();
-  const [description, setDescription] = useState('Balanced test print');
-  const [deep, setDeep] = useState(false);
+  const { registry, registryError, review: liveReview, runMock } = useValidation();
+  const { historicalReview } = useModelProject();
+  const review = liveReview ?? historicalReview;
+  const [description, setDescription] = useProjectInput('reviewGoal');
+  const [deep, setDeep] = useProjectInput('reviewDeep');
   const [error, setError] = useState('');
   if (!registry) return <p role="alert">Registry unavailable: {registryError}</p>;
   return <section className="validation-workspace" aria-label="Recommendation validation review">
@@ -14,6 +17,7 @@ export function RecommendationReview() {
     <label className="validation-checkbox"><input type="checkbox" checked={deep} onChange={event => setDeep(event.target.checked)}/>Deep test pass (includes registry conditional/advanced tiers)</label>
     <button type="button" onClick={() => { try { runMock(description, deep, []); setError(''); } catch (reason) { setError(String(reason)); } }}>Run offline mock review</button>
     {error && <p role="alert">{error}</p>}
+    {!liveReview && historicalReview && <p role="status">Historical review from {historicalReview.savedAt} · registry {historicalReview.registryVersion}. These results have not been revalidated for the current model, profiles, or overrides. Run again before using them.</p>}
     {!review && <p role="status">Run a review to see accepted, rejected, and skipped settings. Model, profile, or override changes clear the previous result.</p>}
     {review && <>
       <p role="status">Results for: {review.description || 'No test goal'} · {review.deep ? 'Deep test pass' : 'Standard test pass'}. Run again to use edited inputs.</p>

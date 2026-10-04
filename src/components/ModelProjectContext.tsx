@@ -8,6 +8,7 @@ import {
 } from "../lib/modelImport";
 import { applyModelTransform } from '../lib/modelTransform';
 import { defaultProjectInputs, type ProjectInputs, type SavedReview } from '../lib/projectFile';
+import { useLocalData } from './LocalDataContext';
 
 type ModelImportStatus = "idle" | "loading" | "ready" | "error";
 
@@ -21,6 +22,7 @@ type ModelProjectContextValue = {
   inputs: ProjectInputs;
   setInputs: Dispatch<SetStateAction<ProjectInputs>>;
   historicalReview: SavedReview | null;
+  setHistoricalReview: Dispatch<SetStateAction<SavedReview | null>>;
   origin: 'import' | 'project';
   replaceProject: (model: ImportedModel, inputs: ProjectInputs, review: SavedReview | null) => void;
 };
@@ -28,13 +30,16 @@ type ModelProjectContextValue = {
 const ModelProjectContext = createContext<ModelProjectContextValue | null>(null);
 
 export function ModelProjectProvider({ children }: { children: ReactNode }) {
+  const { preferences } = useLocalData();
+  const newInputs = () => ({ ...defaultProjectInputs(), selectedPresets: [...preferences.defaultGoals],
+    aiPassType: preferences.defaultDeep ? 'Deep Pass' as const : 'Standard Optimization' as const, reviewDeep: preferences.defaultDeep });
   const inputRef = useRef<HTMLInputElement | null>(null);
   const activeModelRef = useRef<ImportedModel | null>(null);
   const importSequenceRef = useRef(0);
   const [importedModel, setImportedModel] = useState<ImportedModel | null>(null);
   const [importStatus, setImportStatus] = useState<ModelImportStatus>("idle");
   const [importError, setImportError] = useState<string | null>(null);
-  const [inputs, setInputs] = useState(defaultProjectInputs);
+  const [inputs, setInputs] = useState(newInputs);
   const [historicalReview, setHistoricalReview] = useState<SavedReview | null>(null);
   const [origin, setOrigin] = useState<'import' | 'project'>('import');
 
@@ -66,7 +71,7 @@ export function ModelProjectProvider({ children }: { children: ReactNode }) {
   function clearImportedModel() {
     importSequenceRef.current += 1;
     activeModelRef.current = null;
-    setInputs(defaultProjectInputs()); setHistoricalReview(null); setOrigin('import');
+    setInputs(newInputs()); setHistoricalReview(null); setOrigin('import');
     setImportedModel((current) => {
       if (current) {
         window.setTimeout(() => disposeObject3D(current.object), 0);
@@ -107,7 +112,7 @@ export function ModelProjectProvider({ children }: { children: ReactNode }) {
       }
 
       activeModelRef.current = nextModel;
-      setInputs(defaultProjectInputs()); setHistoricalReview(null); setOrigin('import');
+      setInputs(newInputs()); setHistoricalReview(null); setOrigin('import');
       setImportedModel((current) => {
         if (current) {
           window.setTimeout(() => disposeObject3D(current.object), 0);
@@ -121,13 +126,13 @@ export function ModelProjectProvider({ children }: { children: ReactNode }) {
       }
 
       setImportError(error instanceof Error ? error.message : "The model could not be imported.");
-      setImportStatus("error");
+      setImportStatus(activeModelRef.current ? 'ready' : 'error');
     }
   }
 
   return (
     <ModelProjectContext.Provider
-      value={{ importedModel, importStatus, importError, openModelPicker, clearImportedModel, updateTransform, inputs, setInputs, historicalReview, origin, replaceProject }}
+      value={{ importedModel, importStatus, importError, openModelPicker, clearImportedModel, updateTransform, inputs, setInputs, historicalReview, setHistoricalReview, origin, replaceProject }}
     >
       <input
         ref={inputRef}

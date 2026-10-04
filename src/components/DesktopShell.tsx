@@ -9,6 +9,7 @@ import { WorkflowBar } from "./WorkflowBar";
 import { OrcaProvider } from "./OrcaContext";
 import { ProjectExportProvider } from "./ProjectExportContext";
 import { ValidationProvider } from './ValidationContext';
+import { ProjectFileProvider } from './ProjectFileContext';
 
 export function DesktopShell({
   activePage,
@@ -27,6 +28,7 @@ export function DesktopShell({
       <ValidationProvider>
       <ProjectExportProvider>
       <MockUIProvider>
+      <ProjectFileProvider>
         <div className="desktop-shell">
           <TopToolbar activePage={activePage} onNavigate={onNavigate} />
           <div className="app-workbench">
@@ -38,6 +40,7 @@ export function DesktopShell({
             <WorkflowBar />
           </div>
         </div>
+      </ProjectFileProvider>
     </MockUIProvider>
       </ProjectExportProvider>
       </ValidationProvider>

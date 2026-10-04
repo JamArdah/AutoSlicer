@@ -68,6 +68,46 @@ test('incomplete and invalid-bed selections block export; valid multiple nozzles
   assert.throws(() => projectSettings(selected), /invalid nozzle/);
 });
 
+test('empty single-nozzle extruder height uses Orca project default without changing base profiles or unknown values', async () => {
+  const selected = setup();
+  selected.resolved[0].settings.extruder_printable_height = [];
+  selected.resolved[0].settings.unknown_empty_vector = [];
+  const before = JSON.stringify(selected.resolved);
+  const stl = new STLExporter().parse(new Mesh(new BoxGeometry(20, 10, 5)));
+  const model = await importModelFile(new File([stl], 'height-regression.stl'));
+  const entries = projectEntries(model, selected);
+  const settings = JSON.parse(entries['Metadata/project_settings.config']);
+  const sidecar = JSON.parse(entries['Metadata/autoslicer_base_profiles.json']);
+  assert.deepEqual(settings.extruder_printable_height, ['0']);
+  assert.deepEqual(settings.unknown_empty_vector, []);
+  assert.deepEqual(sidecar.printer.extruder_printable_height, []);
+  assert.ok(sidecar.compatibilityAdjustments.some(text => text.includes('extruder_printable_height')));
+  assert.equal(JSON.stringify(selected.resolved), before);
+  selected.resolved[0].settings.extruder_printable_height = ['180'];
+  assert.deepEqual(projectSettings(selected).settings.extruder_printable_height, ['180']);
+  assert.ok(projectSettings(selected).compatibilityAdjustments.every(text => !text.includes('extruder_printable_height')));
+  delete selected.resolved[0].settings.extruder_printable_height;
+  assert.equal(projectSettings(selected).settings.extruder_printable_height, undefined);
+});
+
+test('Orca GUI-required filament color is present, follows valid profile colors, and leaves source profiles untouched', () => {
+  const selected = setup();
+  const before = JSON.stringify(selected.resolved);
+  assert.deepEqual(projectSettings(selected).settings.filament_colour, ['#15D4CA']);
+  assert.equal(JSON.stringify(selected.resolved), before);
+  selected.resolved[2].settings.default_filament_colour = ['#123456'];
+  assert.deepEqual(projectSettings(selected).settings.filament_colour, ['#123456']);
+  selected.resolved[2].settings.filament_colour = ['#ABCDEF'];
+  assert.deepEqual(projectSettings(selected).settings.filament_colour, ['#ABCDEF']);
+  selected.resolved[2].settings.filament_colour = [];
+  assert.deepEqual(projectSettings(selected).settings.filament_colour, ['#123456']);
+  assert.deepEqual(selected.resolved[2].settings.filament_colour, []);
+  selected.resolved[2].settings.filament_colour = 'red';
+  assert.throws(() => projectSettings(selected), /preview color/);
+  selected.resolved[2].settings.filament_colour = ['#123456', '#ABCDEF'];
+  assert.throws(() => projectSettings(selected), /preview color/);
+});
+
 test('numeric transforms preserve printer axes and export dimensions, reject invalid input, and reset without drift', async () => {
   const stl = new STLExporter().parse(new Mesh(new BoxGeometry(20, 10, 5)));
   let model = await importModelFile(new File([stl], 'transform.stl'));

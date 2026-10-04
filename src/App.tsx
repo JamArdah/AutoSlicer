@@ -29,17 +29,22 @@ export default function App() {
   const [theme, setTheme] = useState<AppTheme>(getInitialTheme);
 
   useEffect(() => {
+    const changed = () => { const page = window.location.hash.slice(1); if (isPageId(page)) setActivePage(page); };
+    window.addEventListener('hashchange', changed); return () => window.removeEventListener('hashchange', changed);
+  }, []);
+
+  useEffect(() => {
     document.documentElement.dataset.theme = theme;
     window.localStorage.setItem(themeStorageKey, theme);
   }, [theme]);
 
   const pages: Record<PageId, ReactNode> = {
-    dashboard: <DashboardPage />,
+    dashboard: <NewProjectPage />,
     "connect-orca": <ConnectOrcaPage />,
     "new-project": <NewProjectPage />,
-    "optimization-modes": <OptimizationModesPage />,
+    "optimization-modes": <SettingsPage theme={theme} onThemeChange={setTheme} />,
     "manual-overrides": <ManualOverridesPage />,
-    "ai-settings": <AISettingsPage />,
+    "ai-settings": <SettingsPage theme={theme} onThemeChange={setTheme} />,
     history: <HistoryPage />,
     "learned-preferences": <LearnedPreferencesPage />,
     privacy: <PrivacyPage />,

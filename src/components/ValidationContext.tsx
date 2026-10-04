@@ -20,7 +20,7 @@ const ValidationContext = createContext<ValidationContextValue | null>(null);
 
 export function ValidationProvider({ children }: { children: ReactNode }) {
   const { resolved, selection } = useOrca();
-  const { importedModel } = useModelProject();
+  const { importedModel, setHistoricalReview } = useModelProject();
   const [{ registry, registryError }] = useState(() => {
     try { return { registry: loadRegistry(metadata, entries), registryError: '' }; }
     catch (error) { return { registry: null, registryError: error instanceof Error ? error.message : 'Registry could not load.' }; }
@@ -62,7 +62,10 @@ export function ValidationProvider({ children }: { children: ReactNode }) {
     const base = Object.assign({}, ...resolved.map(profile => profile.settings));
     for (const entry of registry.entries) if (entry.test_only && entry.test_base_value !== undefined) base[entry.orca_key] = structuredClone(entry.test_base_value);
     const result = requestRecommendations('mock', { registry, description, overrides });
-    setReview({ ...evaluateRecommendations(registry, base, overrides, result.recommendations, printerSettings, { deep, triggers }), description, deep });
+    const next = { ...evaluateRecommendations(registry, base, overrides, result.recommendations, printerSettings, { deep, triggers }), description, deep };
+    setReview(next);
+    setHistoricalReview({ ...next, registryVersion: registry.version, savedAt: new Date().toISOString(),
+      settings: Object.fromEntries(Object.entries(next.settings).filter(([key]) => registry.byKey.get(key)?.test_only)) });
   }
 
   return <ValidationContext.Provider value={{ registry, registryError, storageError, printerSettings, overrides, review,

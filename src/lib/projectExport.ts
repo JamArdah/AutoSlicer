@@ -40,11 +40,30 @@ export function projectSettings(setup: ExportSetup) {
     print_settings_id: setup.process.name, filament_settings_id: [setup.filament.name],
     filament_ids: [selected[2].filament_id ?? ''], curr_bed_type: bedTypes[setup.bed]
   });
-  return { settings, originals: selected };
+  // Installed BBL profiles can contain [] here, but an Orca project uses one
+  // default value per nozzle. Match Orca's own unsliced re-export/default;
+  // retain the exact original profile in the sidecar rather than editing it.
+  const compatibilityAdjustments: string[] = [];
+  // Orca's GUI dereferences this project option during import. Installed
+  // filament presets often omit it because color is normally chosen in the UI.
+  if (settings.filament_colour === undefined || (Array.isArray(settings.filament_colour) && settings.filament_colour.length === 0)) {
+    const defaults = settings.default_filament_colour;
+    const color = Array.isArray(defaults) && typeof defaults[0] === 'string' && /^#[0-9a-f]{6}$/i.test(defaults[0]) ? defaults[0] : '#15D4CA';
+    settings.filament_colour = [color];
+    compatibilityAdjustments.push('Missing or empty filament_colour supplied for the single-filament project preview.');
+  }
+  if (!Array.isArray(settings.filament_colour) || settings.filament_colour.length !== 1 || typeof settings.filament_colour[0] !== 'string' || !/^#[0-9a-f]{6}$/i.test(settings.filament_colour[0])) {
+    throw new Error('Export requires one valid filament preview color (#RRGGBB). Reconnect the selected base profiles.');
+  }
+  if (Array.isArray(settings.extruder_printable_height) && settings.extruder_printable_height.length === 0) {
+    settings.extruder_printable_height = ['0'];
+    compatibilityAdjustments.push('Empty extruder_printable_height serialized as the single-nozzle Orca default ["0"].');
+  }
+  return { settings, originals: selected, compatibilityAdjustments };
 }
 
 export function projectEntries(model: ImportedModel, setup: ExportSetup) {
-  const { settings, originals } = projectSettings(setup);
+  const { settings, originals, compatibilityAdjustments } = projectSettings(setup);
   const vertices: string[] = [], triangles: string[] = [];
   const point = new Vector3();
   const lower = [Infinity, Infinity, Infinity], upper = [-Infinity, -Infinity, -Infinity];
@@ -99,7 +118,7 @@ export function projectEntries(model: ImportedModel, setup: ExportSetup) {
     'Metadata/project_settings.config': JSON.stringify(settings, null, 2),
     // Preserve even colliding unknown profile fields without exposing local profile paths/accounts.
     'Metadata/autoslicer_base_profiles.json': JSON.stringify({ mode: 'Unchanged base profiles; no optimization or manual overrides applied',
-      printer: originals[0], process: originals[1], filament: originals[2] }, null, 2)
+      compatibilityAdjustments, printer: originals[0], process: originals[1], filament: originals[2] }, null, 2)
   };
 }
 

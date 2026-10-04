@@ -69,7 +69,8 @@ export function ProjectExportProvider({ children }: { children: ReactNode }) {
         <header className="mock-modal__header"><h2 id="export-title">Export base project</h2>
           <button type="button" aria-label="Close export" disabled={busy} onClick={() => setVisible(false)}><X size={16}/></button></header>
         <div className="mock-modal__body">
-          <p>Creates a real, single-plate Orca project using your model’s current placement and selected base profiles. Test-registry recommendations and Manual Overrides are preview-only and are not applied to this export.</p>
+          <p>Creates an experimental, single-plate Orca project using your model’s current placement and selected base profiles, with project compatibility formatting. Test-registry recommendations and Manual Overrides are preview-only and are not applied to this export.</p>
+          <p>The corrected test project opens successfully in OrcaSlicer 2.4.2. Compatibility with other models and setups still needs verification.</p>
           <dl><dt>Model</dt><dd>{importedModel?.fileName ?? 'Import a model first'}</dd>
             <dt>Printer</dt><dd>{printer?.name ?? 'Choose Orca setup'}</dd>
             <dt>Filament</dt><dd>{filament?.name ?? 'Choose a filament'}</dd>

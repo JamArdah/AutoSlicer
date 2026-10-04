@@ -6,6 +6,7 @@ import { useModelProject } from "./ModelProjectContext";
 import { useMockUI } from "./MockUI";
 import { useOrca } from "./OrcaContext";
 import { useProjectExport } from './ProjectExportContext';
+import { useProjectFile } from './ProjectFileContext';
 
 const topTabs: Array<{ id: PageId; label: string }> = [
   { id: "new-project", label: "Project" },
@@ -17,11 +18,12 @@ const topTabs: Array<{ id: PageId; label: string }> = [
 export function TopToolbar({ activePage, onNavigate }: { activePage: PageId; onNavigate: (page: PageId) => void }) {
   const activeLabel = pages.find((page) => page.id === activePage)?.label ?? "New Project";
   const [menuOpen, setMenuOpen] = useState(false);
-  const { showToast, openModal } = useMockUI();
-  const { importedModel, openModelPicker, clearImportedModel } = useModelProject();
-  const { printer, scanning } = useOrca();
+  const { showToast } = useMockUI();
+  const { importedModel } = useModelProject();
+  const projectFile = useProjectFile();
+  const { printer, scanning, projectSetupWarnings } = useOrca();
   const { openExport } = useProjectExport();
-  const projectTitle = importedModel ? importedModel.fileName.replace(/\.[^.]+$/, "") : "Untitled Project";
+  const projectTitle = projectFile.fileName ? projectFile.fileName.replace(/\.[^.]+$/, "") : importedModel ? importedModel.fileName.replace(/\.[^.]+$/, "") : "Untitled Project";
   const tabRefs = useRef<Record<PageId, HTMLButtonElement | null>>({
     dashboard: null,
     "new-project": null,
@@ -72,6 +74,21 @@ export function TopToolbar({ activePage, onNavigate }: { activePage: PageId; onN
     return () => window.removeEventListener("resize", onResize);
   }, [activePage]);
 
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (!['s', 'o', 'n'].includes(key)) return;
+      event.preventDefault();
+      if (projectFile.busy) return;
+      if (key === 's') void projectFile.save(event.shiftKey);
+      if (key === 'o') { projectFile.open(); onNavigate('new-project'); }
+      if (key === 'n') { projectFile.newProject(); onNavigate('new-project'); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [projectFile, onNavigate]);
+
   return (
     <header className="top-toolbar">
       <div className="project-titlebar">
@@ -88,38 +105,16 @@ export function TopToolbar({ activePage, onNavigate }: { activePage: PageId; onN
           </button>
           {menuOpen ? (
             <AppMenu
+              canSave={!!importedModel && !projectFile.busy}
               onAction={(label) => {
                 setMenuOpen(false);
                 if (label === 'Export base project…') { openExport(); return; }
-                if (label === "New Project") {
-                  clearImportedModel();
-                  onNavigate("new-project");
-                  showToast("New project workspace opened.", "ok");
-                  return;
-                }
-                if (label === "Import model...") {
-                  onNavigate("new-project");
-                  openModelPicker();
-                  return;
-                }
-                if (label === "Open Project...") {
-                  openModal({
-                    title: "Open Project",
-                    body: <p>File opening is placeholder-only in Phase 1. No local files were read.</p>
-                  });
-                  return;
-                }
-                if (label === "Save Project") {
-                  showToast("Save is disabled because real project persistence is not implemented.", "warn");
-                  return;
-                }
-                if (label === "Quit") {
-                  openModal({
-                    title: "Quit AutoSlicer",
-                    body: <p>This is a mock quit dialog. The desktop quit flow will be wired in a later phase.</p>
-                  });
-                  return;
-                }
+                if (label === "New Project") { projectFile.newProject(); onNavigate("new-project"); return; }
+                if (label === "Import model...") { onNavigate("new-project"); projectFile.importModel(); return; }
+                if (label === "Open Project...") { projectFile.open(); onNavigate("new-project"); return; }
+                if (label === "Save Project") { void projectFile.save(); return; }
+                if (label === "Save Project as...") { void projectFile.save(true); return; }
+                if (label === "Quit") { projectFile.quit(); return; }
                 showToast(`${label} is placeholder-only in Phase 1.`, "info");
               }}
             />
@@ -127,7 +122,7 @@ export function TopToolbar({ activePage, onNavigate }: { activePage: PageId; onN
         </div>
         <div className="project-titlebar__identity">
           <span>
-            <strong title={importedModel?.fileName}>{projectTitle}</strong>
+            <strong title={importedModel?.fileName}>{projectTitle}{projectFile.dirty ? " *" : ""}</strong>
             <small>AutoSlicer / {activeLabel} · {scanning ? "Reading Orca…" : printer?.name ?? "Choose Orca setup"}</small>
           </span>
         </div>
@@ -155,18 +150,19 @@ export function TopToolbar({ activePage, onNavigate }: { activePage: PageId; onN
         </nav>
         <button className="project-export-shortcut" type="button" onClick={() => openExport()}>Export 3MF</button>
       </div>
+      {(projectFile.error || projectFile.message || projectSetupWarnings.length > 0) && <p className="project-file-status" role={projectFile.error ? 'alert' : 'status'} data-error={!!projectFile.error}>{projectFile.error || projectFile.message} {projectSetupWarnings.join(' ')}</p>}
     </header>
   );
 }
 
-function AppMenu({ onAction }: { onAction: (label: string) => void }) {
+function AppMenu({ onAction, canSave }: { onAction: (label: string) => void; canSave: boolean }) {
   return (
     <div className="app-menu" role="menu" aria-label="File menu">
       <MenuItem icon={<FileText size={16} />} label="New Project" shortcut="Ctrl+N" onAction={onAction} />
       <MenuItem icon={<FolderOpen size={16} />} label="Open Project..." shortcut="Ctrl+O" onAction={onAction} />
       <MenuItem label="Recent files" submenu onAction={onAction} />
-      <MenuItem icon={<Save size={16} />} label="Save Project" shortcut="Ctrl+S" onAction={onAction} disabled />
-      <MenuItem icon={<Save size={16} />} label="Save Project as..." shortcut="Ctrl+Shift+S" onAction={onAction} />
+      <MenuItem icon={<Save size={16} />} label="Save Project" shortcut="Ctrl+S" onAction={onAction} disabled={!canSave} />
+      <MenuItem icon={<Save size={16} />} label="Save Project as..." shortcut="Ctrl+Shift+S" disabled={!canSave} onAction={onAction} />
       <MenuDivider />
       <MenuItem icon={<FolderOpen size={16} />} label="Import model..." onAction={onAction} />
       <MenuItem label="Export base project…" onAction={onAction} />
@@ -196,7 +192,8 @@ function MenuItem({
       className={`app-menu__item ${disabled ? "is-disabled" : ""}`}
       type="button"
       role="menuitem"
-      title={disabled ? "Disabled in Phase 1 mock mode" : undefined}
+      disabled={disabled}
+      title={disabled ? "Import a model before saving a project" : undefined}
       onClick={() => onAction(label)}
     >
       <span className="app-menu__icon">{icon}</span>

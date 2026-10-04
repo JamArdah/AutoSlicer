@@ -103,7 +103,7 @@ button {
 
 .desktop-shell {
   display: grid;
-  grid-template-rows: 46px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   width: 100vw;
   height: 100vh;
   overflow: hidden;
@@ -5455,6 +5455,10 @@ button {
 .project-export__error { color: #e89987; }
 .project-export button:disabled { opacity: .45; cursor: not-allowed; }
 .validation-page { height: 100%; overflow: auto; padding: 24px; max-width: 960px; }
+.project-file-workspace { height: 100%; }
+.project-file-status { margin: 0; padding: 6px 16px; font-size: 12px; background: var(--panel); overflow-wrap: anywhere; }
+.project-file-status[data-error="true"] { color: #e89987; }
+.project-file-dialog { z-index: 10000; }
 
 /* Hardened desktop workflow: native modal focus/inert handling and bounded layouts. */
 body { min-width: 0; }
