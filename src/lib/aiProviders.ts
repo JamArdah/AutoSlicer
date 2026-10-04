@@ -1,8 +1,9 @@
 import type { SettingRegistry } from './settingRegistry.ts';
 import type { ManualOverride, Recommendation } from './settingValidation.ts';
+import type { ModelAnalysis } from './modelAnalysis.ts';
 
 export type ProviderId = 'mock' | 'managed-cloud' | 'bring-your-own-key' | 'future-local';
-export type MockRequest = { registry: SettingRegistry; description: string; overrides: ManualOverride[]; lessons?: string[] };
+export type MockRequest = { registry: SettingRegistry; description: string; overrides: ManualOverride[]; lessons?: string[]; geometry?: ModelAnalysis | null };
 export type ProviderResult = { provider: 'MockProvider'; mode: 'offline-rule-based'; recommendations: Recommendation[] };
 
 export function requestRecommendations(provider: ProviderId, request: MockRequest): ProviderResult {
@@ -16,7 +17,7 @@ export function requestRecommendations(provider: ProviderId, request: MockReques
     const locked = request.overrides.find(override => override.key === entry.orca_key);
     return [{ key: entry.orca_key, value, reason: locked
       ? 'MockProvider can see the exact Manual Override. A conflicting test suggestion demonstrates that the validator protects it.'
-      : `Offline ${strength ? 'strength' : 'balanced'} suggestion from registry common values; no model analysis or AI call. ${request.lessons?.length ?? 0} local lessons available as context; no automatic lesson-derived changes.` }];
+      : `Offline ${strength ? 'strength' : 'balanced'} suggestion from registry common values; no geometry-driven setting changes or AI call. ${request.geometry ? `${request.geometry.warnings.length} local geometry warnings available` : 'Geometry analysis unavailable'}; ${request.lessons?.length ?? 0} local lessons available as context. No automatic changes derived from either.` }];
   });
   return { provider: 'MockProvider', mode: 'offline-rule-based', recommendations };
 }

@@ -9,6 +9,9 @@ import { useModelProject } from './ModelProjectContext';
 import { useLocalData } from './LocalDataContext';
 import { registryBase } from '../lib/registryExport';
 import { reviewInputStamp } from '../lib/workflow';
+import { useFilaments } from './FilamentContext';
+import { projectSettings } from '../lib/projectExport';
+import { protectedProfileKeys } from '../lib/filamentSettings';
 
 type ValidationContextValue = {
   registry: SettingRegistry | null; registryError: string; storageError: string;
@@ -24,8 +27,9 @@ const ValidationContext = createContext<ValidationContextValue | null>(null);
 
 export function ValidationProvider({ children }: { children: ReactNode }) {
   const { resolved, selection } = useOrca();
-  const { importedModel, inputs, setHistoricalReview, origin } = useModelProject();
+  const { importedModel, analysis, inputs, setHistoricalReview, origin } = useModelProject();
   const local = useLocalData();
+  const colors = useFilaments();
   const [{ registry, registryError }, setRegistry] = useState(() => {
     try {
       const stored = localStorage.getItem('autoslicer-registry-v1');
@@ -58,6 +62,8 @@ export function ValidationProvider({ children }: { children: ReactNode }) {
     if (raw.length > 4096) throw new Error('Keep the exact manual value under 4,096 characters.');
     const entry = registry?.byKey.get(key);
     if (!entry) throw new Error('Choose a registered setting. Unknown settings cannot be overridden.');
+    if (!registry?.testOnly && entry.profile_scope !== 'process') throw new Error('Only print process settings can be overridden. Printer and filament presets remain unchanged.');
+    if (!registry?.testOnly && colors.setup) { const p = projectSettings(colors.setup); if (protectedProfileKeys(p.originals[0], p.originals[1], p.originals.slice(2)).has(key)) throw new Error('This setting belongs to the printer, filament or project mapping and cannot be overridden.'); }
     const value = parseManualValue(entry, raw);
     const result = validateSetting(entry, value, printerSettings);
     if (!result.valid) throw new Error(result.errors.join(' '));
@@ -68,10 +74,11 @@ export function ValidationProvider({ children }: { children: ReactNode }) {
   function runMock(description: string, deep: boolean, triggers: string[]) {
     if (!registry) throw new Error(registryError || 'Registry is unavailable.');
     if (description.length > 512000) throw new Error('Reduce the description or selected custom instructions before running the review.');
-    const rawBase = Object.assign({}, ...resolved.map(profile => profile.settings));
+    if (!registry.testOnly && (!colors.ready || !colors.setup)) throw new Error('Complete the filament and nozzle setup before reviewing print changes.');
+    const rawBase = !registry.testOnly && colors.setup ? projectSettings(colors.setup).settings : Object.assign({}, ...resolved.map(profile => profile.settings));
     const base = registry.testOnly ? rawBase : registryBase(registry, rawBase);
     for (const entry of registry.entries) if (entry.test_only && entry.test_base_value !== undefined) base[entry.orca_key] = structuredClone(entry.test_base_value);
-    const result = requestRecommendations('mock', { registry, description, overrides,
+    const result = requestRecommendations('mock', { registry, description, overrides, geometry: analysis.result,
       lessons: local.preferences.useLessons ? local.records.filter(r => r.kind === 'lesson' && r.enabled).map(r => r.lesson!) : [] });
     const next = { ...evaluateRecommendations(registry, base, overrides, result.recommendations, printerSettings, { deep, triggers }), description, deep, triggers: [...triggers], recommendations: result.recommendations, fingerprint: stamp };
     setReview(next);

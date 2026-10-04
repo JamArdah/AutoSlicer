@@ -11,6 +11,7 @@ import { useOrca } from './OrcaContext';
 import { useFilaments } from './FilamentContext';
 import { useProjectExport } from './ProjectExportContext';
 import { bedLabels } from '../lib/orca';
+import { ModelAnalysisPanel } from './ModelAnalysisPanel';
 import { canonicalGoal, goalNames, missingRequirements, recommendationDescription, type RequirementKey } from '../lib/workflow';
 
 type Preset = { label: string; prompt: string };
@@ -95,6 +96,7 @@ export function AIAssistantPanel() {
           {inputs.description && <button className="assistant-link" onClick={() => setInputs(current => ({ ...current, prompt: current.description, description: '', answers: {}, safeDefaultsAccepted: false }))}><RotateCcw size={12}/>Edit print description</button>}
         </div>}
       </section>
+      {importedModel && <section className="ai-flow-card"><ModelAnalysisPanel /></section>}
       {error && <p className="orca-error" role="alert">{error}</p>}{model.importError && <p className="orca-error" role="alert">{model.importError}</p>}
       {inputs.description && <section className="ai-flow-card"><h3>Print context</h3><p>Material: {material || 'Choose the actual filament in Orca setup'}</p>{Object.entries(inputs.answers).map(([key, answer]) => <p key={key}><strong>{key}:</strong> {answer}</p>)}{validation.overrides.length > 0 && <p>{validation.overrides.length} exact Manual Overrides saved.</p>}</section>}
       <p className="assistant-footnote">Save Project keeps editable work in .autoslicer. Export 3MF creates a separate Orca project. Review, slice, and print in OrcaSlicer.</p>

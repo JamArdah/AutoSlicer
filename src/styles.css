@@ -1939,6 +1939,7 @@ button {
 
 .model-info-card {
   position: absolute;
+  z-index: 1;
   top: 18px;
   left: 18px;
   display: grid;
@@ -1951,7 +1952,21 @@ button {
   color: #dbe8ec;
   box-shadow: 0 16px 34px rgba(0, 0, 0, 0.2);
   backdrop-filter: blur(14px);
+  max-height: calc(100% - 36px);
+  overflow-y: auto;
 }
+
+.model-analysis, .model-analysis-status { font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+.model-analysis summary { cursor: pointer; font-weight: 650; color: var(--text); }
+.model-analysis dl { display: grid; gap: 6px; margin: 10px 0; }
+.model-analysis dl > div { display: flex; justify-content: space-between; gap: 12px; font-size: 11px; }
+.model-analysis dt { color: var(--muted); }
+.model-analysis dd { margin: 0; white-space: normal; text-align: right; flex-shrink: 0; }
+.model-analysis .model-info-card__warning { display: block; margin: 7px 0; color: var(--warn); background: var(--warn-soft); }
+.model-analysis ul { padding-left: 18px; }
+.model-analysis li { margin: 7px 0; }
+.model-info-card .model-analysis dl > div { display: flex; font-size: 11px; }
+.model-info-card .model-analysis dd { white-space: normal; overflow: visible; max-width: 50%; }
 
 .model-info-card header {
   display: grid;

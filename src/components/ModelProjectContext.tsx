@@ -9,11 +9,18 @@ import {
 import { applyModelTransform } from '../lib/modelTransform';
 import { defaultProjectInputs, type ProjectInputs, type SavedReview } from '../lib/projectFile';
 import { useLocalData } from './LocalDataContext';
+import { useOrca } from './OrcaContext';
+import { analysisSnapshot } from '../lib/analysisSnapshot';
+import type { ModelAnalysis } from '../lib/modelAnalysis';
+
+export type AnalysisState = { status: 'idle' | 'running' | 'ready' | 'limited'; result: ModelAnalysis | null; message: string };
 
 type ModelImportStatus = "idle" | "loading" | "ready" | "error";
 
 type ModelProjectContextValue = {
   importedModel: ImportedModel | null;
+  analysis: AnalysisState;
+  retryAnalysis: () => void;
   importStatus: ModelImportStatus;
   importError: string | null;
   openModelPicker: () => void;
@@ -33,6 +40,7 @@ const ModelProjectContext = createContext<ModelProjectContextValue | null>(null)
 
 export function ModelProjectProvider({ children }: { children: ReactNode }) {
   const { preferences } = useLocalData();
+  const orca = useOrca();
   const newInputs = () => ({ ...defaultProjectInputs(), selectedPresets: [...preferences.defaultGoals],
     aiPassType: preferences.defaultDeep ? 'Deep Pass' as const : 'Standard Optimization' as const, reviewDeep: preferences.defaultDeep });
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -46,6 +54,35 @@ export function ModelProjectProvider({ children }: { children: ReactNode }) {
   const [origin, setOrigin] = useState<'import' | 'project'>('import');
   const [activeTool, setActiveTool] = useState<string | null>(null);
   const [uniformScale, setUniformScale] = useState(true);
+  const [analysisAttempt, setAnalysisAttempt] = useState(0);
+  const diameters = [...new Set((inputs.filamentSlots?.length ? inputs.filamentSlots.map(s => s.tool - 1) : [0])
+    .map(i => Number(orca.printer?.nozzleDiameters[i])).filter(n => Number.isFinite(n) && n > 0))];
+  const analysisKey = JSON.stringify([importedModel?.id, importedModel?.revision, diameters, analysisAttempt]);
+  const [analysisValue, setAnalysisValue] = useState<AnalysisState & { key: string }>({ key: '', status: 'idle', result: null, message: '' });
+  const analysis: AnalysisState = !importedModel ? { status: 'idle', result: null, message: '' }
+    : analysisValue.key === analysisKey ? { status: analysisValue.status, result: analysisValue.result, message: analysisValue.message } : { status: 'running', result: null, message: '' };
+
+  useEffect(() => {
+    if (!importedModel) return;
+    let worker: Worker | null = null, deadline: ReturnType<typeof setTimeout> | undefined;
+    const fail = (message: string) => { worker?.terminate(); setAnalysisValue({ key: analysisKey, status: 'limited', result: null, message }); };
+    // Wait for transform dragging to settle; cancel the preceding snapshot/worker on every edit.
+    const timer = setTimeout(() => {
+      try {
+        const snapshot = analysisSnapshot(importedModel, diameters);
+        worker = new Worker(new URL('../lib/modelAnalysis.worker.ts', import.meta.url), { type: 'module' });
+        deadline = setTimeout(() => fail('Analysis exceeded its 15-second budget. Model preparation remains available; review geometry in Orca.'), 15000);
+        worker.onmessage = event => {
+          clearTimeout(deadline); worker?.terminate();
+          if (event.data.error) fail(event.data.error);
+          else setAnalysisValue({ key: analysisKey, status: 'ready', result: event.data.result, message: '' });
+        };
+        worker.onerror = () => { clearTimeout(deadline); fail('Model analysis could not finish. Model preparation remains available; review geometry in Orca.'); };
+        worker.postMessage(snapshot, snapshot.meshes.map(m => m.positions.buffer));
+      } catch (error) { clearTimeout(deadline); fail(error instanceof Error ? error.message : 'Model analysis could not finish.'); }
+    }, 200);
+    return () => { clearTimeout(timer); clearTimeout(deadline); worker?.terminate(); };
+  }, [analysisKey]);
 
   useEffect(() => {
     activeModelRef.current = importedModel;
@@ -137,7 +174,7 @@ export function ModelProjectProvider({ children }: { children: ReactNode }) {
 
   return (
     <ModelProjectContext.Provider
-      value={{ importedModel, importStatus, importError, openModelPicker, clearImportedModel, updateTransform, inputs, setInputs, historicalReview, setHistoricalReview, origin, replaceProject, activeTool, setActiveTool, uniformScale, setUniformScale }}
+      value={{ importedModel, analysis, retryAnalysis: () => setAnalysisAttempt(n => n + 1), importStatus, importError, openModelPicker, clearImportedModel, updateTransform, inputs, setInputs, historicalReview, setHistoricalReview, origin, replaceProject, activeTool, setActiveTool, uniformScale, setUniformScale }}
     >
       <input
         ref={inputRef}

@@ -18,6 +18,7 @@ export function LocalLibrary() {
   const [report, setReport] = useState<LibraryRecord | null>(null);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
+  const reportAnalysis = report?.details.geometryAnalysis as { status?: string; result?: { warnings?: { message?: unknown }[] } } | undefined;
   const history = records.filter(r => r.kind === 'history' && (filter === 'all' || (r.feedback?.result ?? 'pending') === filter)
     && (!since || r.date.slice(0, 10) >= since) && JSON.stringify([r.name, r.details.printer, r.details.material, r.details.depth, r.details.analysisMode, r.feedback?.categories]).toLowerCase().includes(search.toLowerCase()));
   async function openExport(record: LibraryRecord) {
@@ -50,6 +51,11 @@ export function LocalLibrary() {
     {report && <Modal label="Settings report" onClose={() => setReport(null)}><section className="mock-modal local-report" aria-label="Settings report"><header className="mock-modal__header"><h2>{report.name} — settings report</h2></header><div className="mock-modal__body"><p>Actual export settings at {new Date(report.date).toLocaleString()}. Your base profiles remain unchanged in Orca.</p>
       <dl className="report-summary">{[['Printer', report.details.printer], ['Nozzle', Array.isArray(report.details.nozzle) ? report.details.nozzle.join(', ') + ' mm' : report.details.nozzle], ['Filament', report.details.filament], ['Process', report.details.process], ['Bed', bedLabels[String(report.details.bed)] || report.details.bed], ['Dimensions', Array.isArray(report.details.dimensions) ? report.details.dimensions.map(n => Number(Number(n).toFixed(2))).join(' × ') + ' mm' : 'Unavailable'], ['Print goal', report.details.goal], ['Changes applied', report.details.overrideApplication]].map(([label, value]) => <div key={String(label)}><dt>{String(label)}</dt><dd>{String(value ?? 'Unavailable')}</dd></div>)}</dl>
       {Array.isArray(report.details.compatibilityAdjustments) && <><h3>Orca compatibility formatting</h3><ul>{report.details.compatibilityAdjustments.map((item, i) => <li key={i}>{String(item)}</li>)}</ul></>}
+      {reportAnalysis && <section><h3>Geometry analysis at export</h3>
+        {reportAnalysis.status === 'ready' && Array.isArray(reportAnalysis.result?.warnings)
+          ? reportAnalysis.result.warnings.length ? <ul>{reportAnalysis.result.warnings.map((w,i) => <li key={i}>{typeof w?.message === 'string' ? w.message : 'Geometry warning could not be read.'}</li>)}</ul> : <p>No issues found by the advisory checks. This does not certify printability.</p>
+          : <p>Complete geometry analysis was unavailable when this export started. Review the model in Orca.</p>}
+        <p>Measurements and coverage limits are included in the downloadable report.</p></section>}
       <p>{report.details.review ? 'Validated production changes were applied. Their decision records are in the downloadable report.' : 'This export uses the selected base profiles. No recommendation changes were applied.'}</p>
       {report.details.previewReview != null && <p>Synthetic or historical preview results are included separately in the downloadable metadata. They do not describe applied export changes.</p>}
       <details><summary>Technical metadata</summary><pre>{JSON.stringify(report.details, null, 2)}</pre></details></div><footer className="mock-modal__actions"><button onClick={() => downloadLocal(new TextEncoder().encode(JSON.stringify(report.details, null, 2)), 'autoslicer-report.json', 'application/json')}>Download report</button><button onClick={() => setReport(null)}>Close report</button></footer></section></Modal>}

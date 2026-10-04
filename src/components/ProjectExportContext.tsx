@@ -12,13 +12,16 @@ import { useValidation } from './ValidationContext';
 import { Modal } from './Modal';
 import { geometryIssue, placementIssue } from '../lib/modelLimits';
 import { reviewInputStamp } from '../lib/workflow';
+import { useFilaments } from './FilamentContext';
+import { ModelAnalysisPanel } from './ModelAnalysisPanel';
 
 const ProjectExportContext = createContext<{ openExport: (onLaunch?: () => void) => void; exported: boolean; busy: boolean; issues: string[] } | null>(null);
 
 export function ProjectExportProvider({ children }: { children: ReactNode }) {
-  const { importedModel, importStatus, inputs, historicalReview } = useModelProject();
+  const { importedModel, analysis, importStatus, inputs, historicalReview } = useModelProject();
   const local = useLocalData();
   const validation = useValidation();
+  const colors = useFilaments();
   const { ready, printer, filament, process, buildVolume, selection, resolved, catalog, orcaVersion } = useOrca();
   const [visible, setVisible] = useState(false);
   const [applyChanges, setApplyChanges] = useState(false);
@@ -33,7 +36,7 @@ export function ProjectExportProvider({ children }: { children: ReactNode }) {
   useEffect(() => { setSaved(null); setMessage(''); setError(null); }, [stamp]);
   useEffect(() => { if (!validation.registry || validation.registry.testOnly) setApplyChanges(false); }, [validation.registry]);
   const orca = useOrca();
-  const issues = [!importedModel ? 'Import a model in Project.' : '', importStatus === 'loading' ? 'Wait for model import to finish.' : '',
+  const issues = [...colors.issues, !importedModel ? 'Import a model in Project.' : '', importStatus === 'loading' ? 'Wait for model import to finish.' : '',
     importedModel && !inputs.orientationConfirmed ? 'Confirm the current model orientation in Project.' : '',
     !ready ? orca.setupIssue || (orca.resolving ? 'Wait for your selected profiles to load.' : 'Choose a compatible filament, process, and bed in Orca setup.') : '',
     importedModel ? geometryIssue(importedModel) : '', importedModel && buildVolume ? placementIssue(importedModel, buildVolume) : '',
@@ -57,7 +60,8 @@ export function ProjectExportProvider({ children }: { children: ReactNode }) {
       const registry = validation.registry;
       if (registry && !registry.testOnly && validation.overrides.length && !applyChanges) throw new Error('Enable validated changes to enforce your real Manual Overrides, or remove them before exporting a base project.');
       if (applyChanges && (!registry || registry.testOnly || !validation.review || validation.review.fingerprint !== validation.fingerprint)) throw new Error('Load a production registry and run a fresh offline review before exporting changes.');
-      const exportSetup: ExportSetup = { printer, filament, process, volume: buildVolume, bed: selection.bed, resolved,
+      if (!colors.setup || !colors.ready) throw new Error('Resolve the project filament and nozzle assignments before exporting.');
+      const exportSetup: ExportSetup = { ...colors.setup,
         validation: applyChanges && registry && validation.review ? { registry, overrides: validation.overrides, recommendations: validation.review.recommendations, deep: validation.review.deep, triggers: validation.review.triggers, orcaVersion } : undefined };
       const exportedSettings = projectSettings(exportSetup);
       const data = await generateProject(importedModel, exportSetup);
@@ -69,9 +73,9 @@ export function ProjectExportProvider({ children }: { children: ReactNode }) {
         try {
           await local.put({ id: crypto.randomUUID(), kind: 'history', name: importedModel!.fileName, date: new Date().toISOString(), details: {
             printer: printer!.name, nozzle: resolved.find(p => p.id === selection.machine)?.settings.nozzle_diameter,
-            material: filament!.material.join(', ') || filament!.name, filament: filament!.name, process: process!.name, bed: selection.bed,
+            material: colors.filaments.map(s => s.profile.material.join(', ') || s.profile.name).join(' / '), filament: colors.filaments.map(s => s.profile.name).join(' / '), filamentSlots: inputs.filamentSlots, partFilaments: inputs.partFilaments, process: process!.name, bed: selection.bed,
             goal: inputs.description || inputs.reviewGoal, prompt: inputs.prompt, answers: inputs.answers,
-            dimensions: importedModel!.dimensionsMm, transform: importedModel!.transform, presets: inputs.selectedPresets,
+            dimensions: importedModel!.dimensionsMm, transform: importedModel!.transform, presets: inputs.selectedPresets, geometryAnalysis: analysis,
             depth: inputs.aiPassType, analysisMode: local.preferences.analysisMode, provider: 'Offline MockProvider / base export', model: null,
             credits: null, path, overrides: validation.overrides, overrideApplication: applyChanges ? 'Production registry changes revalidated and applied' : 'Base export; no test keys applied',
             review: exportedSettings.validationReport, previewReview: historicalReview, compatibilityAdjustments: exportedSettings.compatibilityAdjustments,
@@ -111,20 +115,21 @@ export function ProjectExportProvider({ children }: { children: ReactNode }) {
   return <ProjectExportContext.Provider value={{ openExport, exported: exportedStamp === stamp, busy, issues }}>
     {children}
     {visible && <Modal label="Export Orca project" onClose={busy ? undefined : () => setVisible(false)}>
-      <section className="mock-modal project-export" role="dialog" aria-modal="true" aria-labelledby="export-title">
+      <section className="mock-modal project-export" aria-labelledby="export-title">
         <header className="mock-modal__header"><h2 id="export-title">Export Orca project</h2>
           <button type="button" aria-label="Close export" disabled={busy} onClick={() => setVisible(false)}><X size={16}/></button></header>
         <div className="mock-modal__body">
-          <p>Create a single-plate, single-filament Orca project using your current model placement and selected base profiles. Orca compatibility remains experimental.</p>
+        <ModelAnalysisPanel />
+          <p>Create a single-plate Orca project using your current placement, filament colors, nozzle assignments and selected base profiles.</p>
           {validation.registry?.testOnly && <p>Synthetic test recommendations and overrides are preview-only. They will not change this 3MF.</p>}
           <label className="validation-checkbox"><input type="checkbox" checked={applyChanges} disabled={!validation.registry || validation.registry.testOnly} onChange={e => setApplyChanges(e.target.checked)}/>Apply validated offline recommendations and real Manual Overrides (requires a production registry and fresh review)</label>
           <dl><dt>Model</dt><dd>{importedModel?.fileName ?? 'Import a model first'}</dd>
             <dt>Printer</dt><dd>{printer?.name ?? 'Choose Orca setup'}</dd>
-            <dt>Filament</dt><dd>{filament?.name ?? 'Choose a filament'}</dd>
+            <dt>Filaments</dt><dd>{colors.filaments.map((s,i) => `${i+1}: ${s.profile.name} (${s.color}) → nozzle ${s.tool}`).join('; ') || 'Choose project filaments in Orca setup'}</dd>
             <dt>Process</dt><dd>{process?.name ?? 'Choose a process'}</dd>
             <dt>Bed</dt><dd>{bedLabels[selection.bed] ?? 'Choose a bed surface'}</dd></dl>
           {!!issues.length && <div className="export-next-steps" role="status"><strong>Before you export</strong><ul>{issues.map(issue => <li key={issue}>{issue}</li>)}</ul><div className="local-actions">{[['Project', 'new-project'], ['Orca setup', 'connect-orca'], ['Manual Overrides', 'manual-overrides'], ['Registry settings', 'settings']].map(([label, target]) => <button key={target} onClick={() => { setVisible(false); window.location.hash = target; }}>Go to {label}</button>)}</div></div>}
-          <p>All imported meshes use the selected single filament. Review supports, bed exclusions, fit, and compatibility in Orca.</p>
+          <p>Part and retained paint/height assignments use the numbered filament slots. Review color changes, flushing, wipe tower, supports, bed exclusions and compatibility in Orca.</p>
           {!isTauri() && <p>The browser can download the project. Direct opening in Orca requires the Windows desktop app.</p>}
           {saved && saved.stamp === stamp && <p className="project-export__path">{saved.path}</p>}
           {message && <p role="status" aria-live="polite">{message}</p>}

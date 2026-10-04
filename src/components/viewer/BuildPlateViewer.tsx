@@ -11,6 +11,7 @@ import { useModelProject } from "../ModelProjectContext";
 import { useProjectFile } from "../ProjectFileContext";
 import { useOrca } from "../OrcaContext";
 import { bedLabels, type BuildVolume } from "../../lib/orca";
+import { ModelAnalysisPanel } from '../ModelAnalysisPanel';
 
 type ViewerTheme = "dark" | "light";
 
@@ -303,6 +304,7 @@ function ModelInfoCard({
           <dd>{model.triangleCount.toLocaleString()} triangles · {model.meshCount} {model.meshCount === 1 ? "mesh" : "meshes"}</dd>
         </div>
       </dl>
+      <ModelAnalysisPanel />
       {warnings.map((warning) => (
         <p className="model-info-card__warning" key={warning}>
           <AlertTriangle size={13} />
