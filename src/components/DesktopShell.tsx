@@ -10,6 +10,7 @@ import { OrcaProvider } from "./OrcaContext";
 import { ProjectExportProvider } from "./ProjectExportContext";
 import { ValidationProvider } from './ValidationContext';
 import { ProjectFileProvider } from './ProjectFileContext';
+import { FilamentProvider } from './FilamentContext';
 
 export function DesktopShell({
   activePage,
@@ -25,6 +26,7 @@ export function DesktopShell({
   return (
       <OrcaProvider>
       <ModelProjectProvider>
+      <FilamentProvider>
       <ValidationProvider>
       <ProjectExportProvider>
       <MockUIProvider>
@@ -44,6 +46,7 @@ export function DesktopShell({
     </MockUIProvider>
       </ProjectExportProvider>
       </ValidationProvider>
+      </FilamentProvider>
       </ModelProjectProvider>
       </OrcaProvider>
   );

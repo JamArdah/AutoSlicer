@@ -21,7 +21,7 @@ export function decodeOrcaValue(entry: RegistryEntry, value: unknown): unknown {
 }
 export function registryBase(registry: SettingRegistry, settings: Record<string, unknown>) {
   const typed = structuredClone(settings);
-  for (const entry of registry.entries) if (Object.prototype.hasOwnProperty.call(settings, entry.orca_key)) typed[entry.orca_key] = decodeOrcaValue(entry, settings[entry.orca_key]);
+  for (const entry of registry.entries) if ((registry.testOnly || entry.profile_scope === 'process') && Object.prototype.hasOwnProperty.call(settings, entry.orca_key)) typed[entry.orca_key] = decodeOrcaValue(entry, settings[entry.orca_key]);
   return typed;
 }
 export function encodeOrcaValue(entry: RegistryEntry, value: unknown): unknown {

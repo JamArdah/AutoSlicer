@@ -27,6 +27,7 @@ function useOrcaState() {
   const [scanning, setScanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resolved, setResolved] = useState<ResolvedProfile[]>([]);
+  const [extraProfileIds, setExtraProfileIds] = useState<string[]>([]);
   const [resolving, setResolving] = useState(false);
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [storageError, setStorageError] = useState<string | null>(null);
@@ -99,8 +100,8 @@ function useOrcaState() {
     let cancelled = false;
     setResolved([]); setResolveError(null); setResolving(false);
     if (!catalog) return;
-    const ids = [selection.machine, selection.filament, selection.process].filter(Boolean);
-    if (ids.length !== 3) return;
+    if (![selection.machine, selection.filament, selection.process].every(Boolean)) return;
+    const ids = [...new Set([selection.machine, selection.filament, selection.process, ...extraProfileIds])];
     setResolving(true);
     // Debounce rapid dropdown changes; one read returns all three selected profiles.
     const timer = window.setTimeout(() => {
@@ -110,7 +111,7 @@ function useOrcaState() {
         .finally(() => { if (!cancelled) setResolving(false); });
     }, 300);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [catalog, selection.machine, selection.filament, selection.process, profileRevision]);
+  }, [catalog, selection.machine, selection.filament, selection.process, profileRevision, JSON.stringify(extraProfileIds)]);
 
   function choose(scope: keyof OrcaSelection, id: string) {
     pendingSetup.current = null; setProjectSetupWarnings([]);
@@ -136,7 +137,7 @@ function useOrcaState() {
     && profilesForPrinter(catalog, 'filament', printer).some(p => p.id === filament.id) && profilesForPrinter(catalog, 'process', printer).some(p => p.id === process.id)
     && [selection.machine, selection.filament, selection.process].every(id => resolved.some(p => p.id === id)) && !resolving && !resolveError);
   return { appPath, configPath, catalog, selection, scanning, error, resolved, resolving, resolveError, storageError,
-    printer, filament, process, buildVolume, ready, setupIssue, scan, choose, restoreSetup, projectSetupWarnings, orcaVersion, confirmVersion };
+    printer, filament, process, buildVolume, ready, setupIssue, scan, choose, restoreSetup, projectSetupWarnings, orcaVersion, confirmVersion, setExtraProfileIds };
 }
 
 const OrcaContext = createContext<ReturnType<typeof useOrcaState> | null>(null);

@@ -63,6 +63,7 @@ test('incomplete and invalid-bed selections block export; valid multiple nozzles
   assert.throws(() => projectSettings(selected), /not loaded/);
   selected.resolved = setup().resolved;
   selected.resolved[0].settings.nozzle_diameter = ['0.4', '0.4'];
+  selected.resolved[0].projectDefaults = {extruder_type:['Direct Drive','Direct Drive'],nozzle_volume_type:['Standard','Standard'],nozzle_flush_dataset:['0','0']};
   assert.deepEqual(projectSettings(selected).settings.nozzle_diameter, ['0.4','0.4']);
   selected.resolved[0].settings.nozzle_diameter = ['0.4','NaN'];
   assert.throws(() => projectSettings(selected), /invalid nozzle/);
@@ -87,7 +88,7 @@ test('empty single-nozzle extruder height uses Orca project default without chan
   assert.deepEqual(projectSettings(selected).settings.extruder_printable_height, ['180']);
   assert.ok(projectSettings(selected).compatibilityAdjustments.every(text => !text.includes('extruder_printable_height')));
   delete selected.resolved[0].settings.extruder_printable_height;
-  assert.equal(projectSettings(selected).settings.extruder_printable_height, undefined);
+  assert.deepEqual(projectSettings(selected).settings.extruder_printable_height, ['0']);
 });
 
 test('Orca GUI-required filament color is present, follows valid profile colors, and leaves source profiles untouched', () => {

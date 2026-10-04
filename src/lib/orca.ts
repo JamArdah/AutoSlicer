@@ -12,7 +12,7 @@ export type OrcaProfile = {
 };
 export type OrcaCatalog = { appPath: string; appVersion?: string; configPath: string; scannedAt: string; profiles: OrcaProfile[]; warnings: string[]; current?: Record<string, string>; currentFilaments?: string[]; currentColors?: string[] };
 export type OrcaSelection = { machine: string; filament: string; process: string; bed: string };
-export type ResolvedProfile = { id: string; settings: Record<string, unknown>; chain: string[] };
+export type ResolvedProfile = { id: string; settings: Record<string, unknown>; chain: string[]; defaultsApplied?: string[]; originalSettings?: Record<string, unknown>; projectDefaults?: Record<string, unknown> };
 export const emptyOrcaSelection: OrcaSelection = { machine: '', filament: '', process: '', bed: '' };
 
 // These map existing Orca bed temperature fields, not optimization registry tiers.
@@ -21,12 +21,12 @@ export const bedLabels: Record<string, string> = {
   textured_plate_temp: 'Textured PEI Plate', supertack_plate_temp: 'SuperTack Plate'
 };
 
-export function profilesForPrinter(catalog: OrcaCatalog | null, scope: ProfileScope, printer?: OrcaProfile, tool = 1) {
+export function profilesForPrinter(catalog: OrcaCatalog | null, scope: ProfileScope, printer?: OrcaProfile, tool = 0) {
   if (scope !== 'machine' && !printer) return [];
   const names = printer ? [printer.name, ...printer.chain] : [];
   return catalog?.profiles.filter(profile => profile.scope === scope && (scope === 'machine'
     || ((profile.compatiblePrinters.length === 0 || profile.compatiblePrinters.some(name => names.includes(name)))
-      && compatibilityResult(profile.compatibilityCondition ?? '', { ...printer?.compatibilitySettings, nozzle_diameter: [printer?.nozzleDiameters[tool - 1]] }) === true))) ?? [];
+      && (tool ? [tool] : printer?.nozzleDiameters?.map((_, i) => i + 1) ?? [1]).some(t => compatibilityResult(profile.compatibilityCondition ?? '', printer?.nozzleDiameters ? { ...printer.compatibilitySettings, nozzle_diameter: [printer.nozzleDiameters[t - 1]] } : printer?.compatibilitySettings ?? {}) === true)))) ?? [];
 }
 
 export function printerExportIssue(printer?: OrcaProfile) {

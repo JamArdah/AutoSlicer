@@ -50,6 +50,15 @@ export function paintSlots(token: string) {
 
 export function parseColorModel(buffer: ArrayBuffer): { object: Group; colors: ModelColors; warnings: string[] } {
   const files = unzipSync(new Uint8Array(buffer));
+  // Enforce limits before allocating DOM nodes for very large mesh XML.
+  // Native browsers are leaner than test DOMs, but neither should parse a mesh
+  // that the viewer/exporter will subsequently reject as oversized.
+  let declaredTriangles = 0, declaredVertices = 0;
+  for (const [name, bytes] of Object.entries(files)) if (name.endsWith('.model')) {
+    const text = strFromU8(bytes);
+    for (const _match of text.matchAll(/<(?:[\w.-]+:)?triangle(?=[\s/>])/g)) if (++declaredTriangles > 500000) throw new Error('This model exceeds 500,000 triangles. Simplify it in Orca before importing.');
+    for (const _match of text.matchAll(/<(?:[\w.-]+:)?vertex(?=[\s/>])/g)) if (++declaredVertices > 1500000) throw new Error('This model exceeds 1.5 million vertices. Simplify it before importing.');
+  }
   const docs = new Map<string, Document>();
   const path = (value: string) => {
     const p = value.replace(/^\//, '');
@@ -100,11 +109,16 @@ export function parseColorModel(buffer: ArrayBuffer): { object: Group; colors: M
     const text = strFromU8(files[key]), parsed = readXml(text);
     const opts = descendants(parsed, 'option');
     const layers = descendants(parsed, 'layer');
+    for (const range of descendants(parsed,'range')) {
+      const min = range.getAttribute('min_z'), max = range.getAttribute('max_z');
+      if (min === null || max === null || !Number.isFinite(Number(min)) || !Number.isFinite(Number(max)) || Number(min) < 0 || Number(max) <= Number(min)) throw new Error('Invalid color-by-height range.');
+    }
+    for (const layer of layers) if (!layer.hasAttribute('top_z') || !Number.isFinite(Number(layer.getAttribute('top_z'))) || Number(layer.getAttribute('top_z')) < 0) throw new Error('Invalid layer color-change height.');
     if (layers.some(n => n.hasAttribute('gcode') && !['M600','M601','tool_change'].includes(n.getAttribute('gcode')!)) || layers.some(n => n.hasAttribute('type') && !['0','1','2'].includes(n.getAttribute('type')!))) throw new Error('This project contains custom layer commands. Prepare those in Orca to preserve their behavior.');
     for (const option of opts) {
       const k = option.getAttribute('opt_key') ?? '';
       if (k === 'extruder') colors.layerSlots.push(integer(option.textContent, 'height filament slot'));
-      else if (k === 'layer_height') colors.layerKeys.push(k);
+      else if (k === 'layer_height') { if (!Number.isFinite(Number(option.textContent)) || Number(option.textContent) <= 0) throw new Error('Invalid height-specific layer height.'); colors.layerKeys.push(k); }
       else throw new Error(`Unsupported height-specific setting ${k}. Prepare this project in Orca.`);
     }
     for (const layer of layers) if (Number(layer.getAttribute('extruder')) > 0) colors.layerSlots.push(integer(layer.getAttribute('extruder'), 'layer filament slot'));

@@ -95,6 +95,7 @@ export function evaluateRecommendations(registry: SettingRegistry, base: Record<
   for (const override of overrides) {
     const entry = registry.byKey.get(override.key);
     if (!entry || locked.has(override.key)) { overrideErrors.push(`Unknown or duplicate override: ${override.key}.`); continue; }
+    if (!registry.testOnly && entry.profile_scope !== 'process') { overrideErrors.push(`${entry.display_name}: printer and filament presets cannot be overridden by print optimization.`); continue; }
     locked.add(override.key);
     const result = validateSetting(entry, override.value, printer);
     let exact = false;
@@ -114,6 +115,7 @@ export function evaluateRecommendations(registry: SettingRegistry, base: Record<
     const entry = registry.byKey.get(key);
     const row: ReviewRow = { key, value, reason: reason.slice(0, 1000), status: 'skipped', message: '', tier: entry?.evaluation_tier };
     if (!entry) row.message = 'Unknown setting preserved unchanged.';
+    else if (!registry.testOnly && entry.profile_scope !== 'process') { row.status = 'rejected'; row.message = 'Printer and filament presets are preserved; only process settings can be optimized.'; }
     else if ((counts.get(key) ?? 0) > 1) { row.status = 'rejected'; row.message = 'Duplicate recommendations are ambiguous.'; }
     else if (locked.has(key)) row.message = 'Manual Override is protected; provider cannot change it.';
     else if (overrideErrors.length) { row.status = 'rejected'; row.message = 'Fix invalid Manual Overrides before applying recommendations.'; }

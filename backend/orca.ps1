@@ -1,6 +1,6 @@
 param([switch]$LibraryOnly)
 
-# AutoSlicer-owned Windows interop. Reads profile JSON only; never writes Orca data.
+# AutoSlicer-owned Windows interop. Reads profiles; never writes user Orca data.
 Set-StrictMode -Version 3
 $ErrorActionPreference = 'Stop'
 
@@ -10,6 +10,31 @@ function Get-Field($Object, [string]$Name) {
     $property = $Object.PSObject.Properties[$Name]
     if ($null -ne $property) { return $property.Value }
     return $null
+}
+
+function Read-OrcaRuntimeDefaults($Paths) {
+    # Ask the installed application for defaults; do not invent a setting registry.
+    # An isolated AutoSlicer-owned temporary data directory protects the user's
+    # configuration. Exporting settings performs no slicing or printer operation.
+    $taskTempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
+    $taskDir = [IO.Path]::GetFullPath((Join-Path $taskTempRoot ('AutoSlicer-Orca-defaults-' + [Guid]::NewGuid().ToString('N'))))
+    if (-not $taskDir.StartsWith($taskTempRoot, [StringComparison]::OrdinalIgnoreCase)) { throw 'Unsafe defaults output directory.' }
+    New-Item -ItemType Directory -Path $taskDir | Out-Null
+    try {
+        $settingsPath = Join-Path $taskDir 'defaults.json'
+        $process = Start-Process -FilePath $Paths.appPath -ArgumentList @('--datadir', ('"' + $taskDir + '"'), '--export-settings', ('"' + $settingsPath + '"')) -WindowStyle Hidden -RedirectStandardOutput (Join-Path $taskDir 'out.txt') -RedirectStandardError (Join-Path $taskDir 'err.txt') -PassThru
+        # Keep the process handle open: Windows PowerShell 5 otherwise sometimes
+        # reports a null ExitCode after a fast process has already exited.
+        $processHandle = $process.Handle
+        if (-not $process.WaitForExit(15000)) { $process.Kill(); throw 'Orca defaults export timed out. Choose matching filament profiles or reconnect Orca.' }
+        $process.WaitForExit()
+        $process.Refresh()
+        if ($process.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $settingsPath) -or (Get-Item -LiteralPath $settingsPath).Length -gt 8MB) { throw 'Orca could not export default setting values. Choose matching filament profiles or reconnect Orca.' }
+        return Get-Content -LiteralPath $settingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    } finally {
+        # Only this freshly created, checked temporary directory is removed.
+        if ($taskDir.StartsWith($taskTempRoot, [StringComparison]::OrdinalIgnoreCase)) { Remove-Item -LiteralPath $taskDir -Recurse -Force }
+    }
 }
 
 function Get-OrcaPaths($Request) {
@@ -214,13 +239,52 @@ function Invoke-OrcaRequest($Request) {
         $idProperty = $Request.PSObject.Properties['ids']
         $requestedIds = $null
         if ($null -ne $idProperty) { $requestedIds = $idProperty.Value }
-        if ($requestedIds -isnot [array] -or $requestedIds.Count -gt 3) { throw 'Select up to three profiles to resolve.' }
+        if ($requestedIds -isnot [array] -or $requestedIds.Count -gt 66) { throw 'Select at most 64 filament profiles plus a printer and process.' }
         $profiles = [Collections.Generic.List[object]]::new()
         foreach ($id in $requestedIds) {
             if (-not $catalog.byId.ContainsKey([string]$id)) { throw 'The selected profile no longer exists. Rescan Orca profiles.' }
             $entry = $catalog.byId[[string]$id]
             $resolved = Resolve-OrcaProfile $entry $catalog
-            $profiles.Add(@{ id = $entry.id; settings = $resolved.settings; chain = @($resolved.chain) })
+            $profiles.Add(@{ id = $entry.id; scope = $entry.scope; settings = $resolved.settings; chain = @($resolved.chain) })
+        }
+        $filamentProfiles = @($profiles | Where-Object { $_.scope -eq 'filament' })
+        $defaults = $null
+        $nozzleVectorKeys = @('extruder_type','nozzle_volume_type','nozzle_flush_dataset')
+        foreach ($profile in @($profiles | Where-Object { $_.scope -eq 'machine' })) {
+            $nozzleCount = @(Get-Field $profile.settings 'nozzle_diameter').Count
+            if ($nozzleCount -le 1) { continue }
+            if ($null -eq $defaults) { $defaults = Read-OrcaRuntimeDefaults $paths }
+            $profile.projectDefaults = @{}
+            foreach ($key in $nozzleVectorKeys) {
+                if ($profile.settings.ContainsKey($key)) { $value = $profile.settings[$key] }
+                else { $property = $defaults.PSObject.Properties[$key]; if ($null -eq $property) { continue }; $value = $property.Value }
+                if ($value -isnot [array]) { throw "Invalid per-nozzle field '$key' in Orca." }
+                if ($value.Count -eq 1) { $profile.projectDefaults[$key] = @(for ($index = 0; $index -lt $nozzleCount; $index++) { $value[0] }) }
+                elseif ($value.Count -ne $nozzleCount) { throw "The printer field '$key' does not match its nozzle count. Correct the preset in Orca." }
+            }
+        }
+        if ($filamentProfiles.Count -gt 1) {
+            $keys = @($filamentProfiles | ForEach-Object { $_.settings.Keys } | Select-Object -Unique)
+            $missing = @($keys | Where-Object { $key = $_; @($filamentProfiles | Where-Object { -not $_.settings.ContainsKey($key) }).Count -gt 0 })
+            $ignored = @('setting_id','filament_id','inherits','name','from','type','description','version','instantiation','compatible_printers','compatible_prints','compatible_printers_condition','compatible_prints_condition')
+            $missing = @($missing | Where-Object { $ignored -notcontains $_ })
+            if ($missing.Count -gt 0) {
+                if ($null -eq $defaults) { $defaults = Read-OrcaRuntimeDefaults $paths }
+                foreach ($profile in $filamentProfiles) {
+                    $profile.originalSettings = @{} + $profile.settings
+                    $profile.defaultsApplied = @()
+                    foreach ($key in $missing) {
+                        if ($profile.settings.ContainsKey($key)) { continue }
+                        $property = $defaults.PSObject.Properties[$key]
+                        if ($null -eq $property) { throw "Orca provides no default for filament field '$key'. Choose profiles with matching structures." }
+                        # Keep one-item JSON arrays as arrays; function/pipeline
+                        # output enumeration would turn ["0"] into scalar "0".
+                        $value = $property.Value
+                        $profile.settings[$key] = $value
+                        $profile.defaultsApplied += $key
+                    }
+                }
+            }
         }
         return @{ profiles = @($profiles.ToArray()) }
     }

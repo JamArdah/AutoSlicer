@@ -1,79 +1,19 @@
-import { Check } from "lucide-react";
-import { useEffect, useState } from "react";
-import { workflowSteps } from "../data/mock";
-
-const workflowHelp = [
-  "Add a model file so AutoSlicer knows what project you want to prepare.",
-  "Rotate and position the model before asking for print recommendations.",
-  "Describe what the part is for so the AI can choose better settings.",
-  "Mock optimization will combine your inputs into a safe print plan later.",
-  "Review the suggested settings before creating the Orca-ready project.",
-  "Export your model with the selected base profiles using Export 3MF, then review it in OrcaSlicer."
-];
+import { Check } from 'lucide-react';
+import { useModelProject } from './ModelProjectContext';
+import { useOrca } from './OrcaContext';
+import { useFilaments } from './FilamentContext';
+import { useValidation } from './ValidationContext';
+import { useProjectExport } from './ProjectExportContext';
+import { missingRequirements } from '../lib/workflow';
 
 export function WorkflowBar() {
-  const [activeStep, setActiveStep] = useState(0);
-  const [completedThrough, setCompletedThrough] = useState(-1);
-  const [travelingFrom, setTravelingFrom] = useState<number | null>(null);
-  const [hoveredStep, setHoveredStep] = useState<number | null>(null);
-
-  useEffect(() => {
-    function handleProgress(event: Event) {
-      const detail = (event as CustomEvent<{ completedStep: number; activeStep: number; reset?: boolean }>).detail;
-
-      if (!detail) {
-        return;
-      }
-
-      if (detail.reset) {
-        setActiveStep(0);
-        setCompletedThrough(-1);
-        setTravelingFrom(null);
-        return;
-      }
-
-      setTravelingFrom(detail.completedStep);
-      window.setTimeout(() => {
-        setCompletedThrough((current) => Math.max(current, detail.completedStep));
-        setActiveStep(detail.activeStep);
-        setTravelingFrom(null);
-      }, 620);
-    }
-
-    window.addEventListener("autoslicer:workflow-progress", handleProgress);
-    return () => window.removeEventListener("autoslicer:workflow-progress", handleProgress);
-  }, []);
-
-  return (
-    <footer className="workflow-bar">
-      <div className="workflow-steps">
-        {workflowSteps.map((step, index) => {
-          const state = index <= completedThrough ? "done" : index === activeStep ? "active" : index > 3 ? "locked" : "next";
-
-          return (
-            <div
-              className="workflow-step-wrap"
-              key={step.label}
-              onMouseEnter={() => setHoveredStep(index)}
-              onMouseLeave={() => setHoveredStep((current) => (current === index ? null : current))}
-            >
-              <div
-                className={`workflow-step workflow-step--${state} ${travelingFrom === index ? "is-traveling" : ""}`}
-                role="listitem"
-                aria-label={`${step.label}. ${workflowHelp[index]}`}
-              >
-                <span>{state === "done" ? <Check size={13} /> : index + 1}</span>
-                <strong>{step.label}</strong>
-              </div>
-              {hoveredStep === index ? (
-                <div className="workflow-step-tooltip" role="status" aria-live="polite">
-                  {workflowHelp[index]}
-                </div>
-              ) : null}
-            </div>
-          );
-        })}
-      </div>
-    </footer>
-  );
+  const { importedModel, inputs } = useModelProject();
+  const orca = useOrca(); const colors = useFilaments(); const validation = useValidation(); const exported = useProjectExport().exported;
+  const reviewed = !!validation.review && validation.review.fingerprint === validation.fingerprint;
+  const described = !!inputs.description && !missingRequirements(inputs, colors.filaments.map(s => s.profile.material.join(', ')).join(' / ')).length;
+  const done = [!!importedModel, inputs.orientationConfirmed, described, colors.ready, reviewed, exported];
+  const labels = ['Upload', 'Orient', 'Describe', 'Orca setup', 'Review', 'Export'];
+  const help = ['Import an STL or single-plate Orca 3MF.', 'Confirm orientation after changing placement.', 'Describe the purpose and print requirements.', 'Select compatible base profiles for an exportable printer.', 'Run and inspect the current offline recommendation review.', 'Save a separate 3MF for review and slicing in OrcaSlicer.'];
+  const first = done.findIndex(value => !value);
+  return <footer className="workflow-bar"><div className="workflow-steps" role="list" aria-label="Project progress">{labels.map((label, index) => <div className="workflow-step-wrap" key={label} title={help[index]}><div className={`workflow-step workflow-step--${done[index] ? 'done' : index === first ? 'active' : 'next'}`} role="listitem" aria-label={`${label}: ${done[index] ? 'complete' : 'needed'}. ${help[index]}`}><span>{done[index] ? <Check size={13}/> : index + 1}</span><strong>{label}</strong></div></div>)}</div></footer>;
 }

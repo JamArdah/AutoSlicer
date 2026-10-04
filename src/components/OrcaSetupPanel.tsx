@@ -2,9 +2,12 @@ import { useEffect, useState } from 'react';
 import { bedLabels, profilesForPrinter, type ProfileScope } from '../lib/orca';
 import { compatibilityResult } from '../lib/profileCompatibility';
 import { useOrca } from './OrcaContext';
+import { FilamentSetup } from './FilamentSetup';
+import { useFilaments } from './FilamentContext';
 
 export function OrcaSetupPanel() {
   const orca = useOrca();
+  const filaments = useFilaments();
   const [appPath, setAppPath] = useState(orca.appPath);
   const [configPath, setConfigPath] = useState(orca.configPath);
   const [version, setVersion] = useState(orca.orcaVersion);
@@ -39,7 +42,7 @@ export function OrcaSetupPanel() {
           {!orca.catalog.appVersion && <><label>Confirm installed Orca version<input value={version} maxLength={30} onChange={e => setVersion(e.target.value)} placeholder="Version from Orca’s About dialog"/></label><button onClick={() => { try { orca.confirmVersion(version.trim()); setVersionMessage('Version saved for this installation. Check it again after updating Orca.'); } catch (e) { setVersionMessage(String(e)); } }}>Confirm Orca version</button>{versionMessage && <p role="status">{versionMessage}</p>}</>}
           {(['machine', 'filament', 'process'] as ProfileScope[]).map(scope => (
             <div key={scope}><label>Search {scope === 'machine' ? 'printers' : scope === 'filament' ? 'filaments' : 'processes'}<input type="search" value={search[scope]} onChange={e => setSearch(current => ({ ...current, [scope]: e.target.value }))}/></label><label>{scope === 'machine' ? 'Printer / nozzle variant' : scope === 'filament' ? 'Filament profile' : 'Process profile'}
-              <select aria-label={scope === 'machine' ? 'Printer / nozzle variant' : scope === 'filament' ? 'Filament profile' : 'Process profile'} value={orca.selection[scope]} disabled={scope !== 'machine' && !orca.printer} onChange={event => orca.choose(scope, event.target.value)}>
+              <select aria-label={scope === 'machine' ? 'Printer / nozzle variant' : scope === 'filament' ? 'Filament profile' : 'Process profile'} value={orca.selection[scope]} disabled={scope !== 'machine' && !orca.printer} onChange={event => { orca.choose(scope,event.target.value); if (scope === 'filament' && filaments.slots.length) { const p = orca.catalog?.profiles.find(p => p.id === event.target.value); filaments.changeSlot(0,{profileId:p?.id ?? '',profileName:p?.name ?? ''}); } }}>
                 <option value="">Select {scope === 'machine' ? 'a printer' : `a ${scope} profile`}</option>
                 {profilesForPrinter(orca.catalog, scope, orca.printer).filter(profile => profile.id === orca.selection[scope] || profile.name.toLowerCase().includes(search[scope].toLowerCase())).map(profile => <option key={profile.id} value={profile.id} disabled={!!profile.issue}>{profile.name} · {profile.source === 'user' ? `User / ${profile.account}` : profile.vendor}{profile.issue ? ' (unavailable)' : ''}</option>)}
               </select>
@@ -59,6 +62,7 @@ export function OrcaSetupPanel() {
           {orca.resolved.length ? <details><summary>Resolved profile details</summary>{orca.resolved.map(profile => <p key={profile.id}>{orca.catalog?.profiles.find(p => p.id === profile.id)?.name}: {Object.keys(profile.settings).length} fields · {profile.chain.length ? `Inherits ${profile.chain.join(' → ')}` : 'No parent profile'}</p>)}</details> : null}
         </section>
       ) : null}
+      <FilamentSetup />
       {issues.length > 0 || orca.catalog?.warnings.length ? <details className="settings-card"><summary>Scan diagnostics ({issues.length + (orca.catalog?.warnings.length ?? 0)})</summary><p>Unavailable profiles are excluded from usable counts and cannot be selected.</p><ul>{issues.map(p => <li key={p.id}>{p.name}: {p.issue}</li>)}{orca.catalog?.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></details> : null}
     </div>
   );
