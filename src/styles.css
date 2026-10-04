@@ -274,7 +274,7 @@ button {
   gap: 4px;
   position: absolute;
   left: clamp(360px, 29vw, 420px);
-  right: 0;
+  right: 140px;
   top: 5px;
   bottom: 0;
 }
@@ -4111,6 +4111,29 @@ button {
   transform: translateY(-50%);
 }
 
+.model-transform-panel {
+  width: 272px;
+  margin-right: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  pointer-events: auto;
+}
+.model-transform-panel header, .model-transform-panel footer { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.model-transform-panel p { color: var(--soft); line-height: 1.45; }
+.model-transform-panel label { display: grid; gap: 5px; color: var(--soft); }
+.model-transform-panel__axes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.model-transform-panel input, .model-transform-panel select { width: 100%; min-width: 0; padding: 7px; background: var(--field); border: 1px solid var(--line); border-radius: 4px; color: var(--text); }
+.model-transform-panel button { padding: 7px 9px; background: var(--cyan-soft); border: 1px solid var(--cyan-line); border-radius: 4px; color: var(--text); cursor: pointer; }
+.model-transform-panel form > button, .model-transform-panel > button { margin-top: 10px; width: 100%; }
+.model-transform-panel footer { margin-top: 14px; }
+.model-transform-panel small { display: block; color: var(--muted); line-height: 1.4; margin-top: 12px; }
+.tool-stack button:disabled, .model-transform-panel button:disabled { opacity: 0.45; cursor: default; }
+.model-transform-panel :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
 .tool-stack {
   position: relative;
   display: flex;
@@ -5408,6 +5431,12 @@ button {
 .orca-warning { color: #d4a753; }
 .orca-setup-panel summary { cursor: pointer; font-size: 13px; }
 .orca-setup-panel li { margin: 8px 0; font-size: 12px; }
+.project-export-shortcut { position: absolute; right: 12px; top: 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text); padding: 8px 12px; cursor: pointer; }
+.project-export dl { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 8px; }
+.project-export dd { margin: 0; overflow-wrap: anywhere; }
+.project-export__path { overflow-wrap: anywhere; }
+.project-export__error { color: #e89987; }
+.project-export button:disabled { opacity: .45; cursor: not-allowed; }
 .validation-page { height: 100%; overflow: auto; padding: 24px; max-width: 960px; }
 
 /* Hardened desktop workflow: native modal focus/inert handling and bounded layouts. */

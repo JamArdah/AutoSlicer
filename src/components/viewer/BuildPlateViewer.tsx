@@ -144,6 +144,7 @@ function SlicerScene({ theme, importedModel, buildVolume }: { theme: ViewerTheme
         <>
           <primitive key={importedModel.id} object={importedModel.object} />
           <ContactShadows
+            key={importedModel.revision}
             position={[0, plateSurfaceY + 0.006, 0]}
             opacity={0.34}
             scale={7}
@@ -219,7 +220,7 @@ function ImportedModelCameraFramer({
     }
 
     invalidate();
-  }, [camera, controlsRef, importedModel, buildVolume, invalidate]);
+  }, [camera, controlsRef, importedModel?.id, buildVolume, invalidate]);
 
   return null;
 }
@@ -239,8 +240,9 @@ function ModelInfoCard({
   const warnings = [...model.warnings];
   if (!buildVolume) warnings.push("Select an Orca printer to check model dimensions against its build volume.");
   else {
-    if (model.dimensionsMm[0] > buildVolume.width || model.dimensionsMm[1] > buildVolume.depth) warnings.push("Model exceeds the selected printer's build-area bounds.");
-    if (model.dimensionsMm[2] > buildVolume.height) warnings.push(`Model exceeds the selected printer's ${buildVolume.height} mm height limit.`);
+    const bounds = new Box3().setFromObject(model.object);
+    if (bounds.min.x < -buildVolume.width * sceneUnitsPerMm / 2 - 0.00001 || bounds.max.x > buildVolume.width * sceneUnitsPerMm / 2 + 0.00001 || bounds.min.z < -buildVolume.depth * sceneUnitsPerMm / 2 - 0.00001 || bounds.max.z > buildVolume.depth * sceneUnitsPerMm / 2 + 0.00001) warnings.push("Model placement exceeds the selected printer's build-area bounds.");
+    if (model.transform.position[2] < 0 || model.transform.position[2] + model.dimensionsMm[2] > buildVolume.height + 0.0001) warnings.push(`Model placement is outside the selected printer's 0–${buildVolume.height} mm height range.`);
     if (buildVolume.polygon.length !== 4) warnings.push("Dimensions are checked against bed bounds only. Review fit on this non-rectangular bed in Orca.");
   }
 

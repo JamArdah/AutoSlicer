@@ -1133,7 +1133,7 @@ function StepBody({
       <TypedActionStep
         lines={[
           {
-            text: "Your model is loaded. Rotate, move, scale, or place it on a face in the viewer. When it looks how you want it to print, confirm below.",
+            text: "Your model is loaded. Use Move, Rotate, Scale, or Basic lay-flat in the viewer. When it looks how you want it to print, confirm below.",
             kind: "p"
           }
         ]}
@@ -1149,8 +1149,8 @@ function StepBody({
   if (flowState === "orientation-saving") {
     return (
       <TransitionCard
-        title="Saving orientation"
-        text="Writing the mock transform state. Later this will map to the saved model file transform."
+        title="Confirming orientation"
+        text="Your current placement is ready for review. Export 3MF saves it in the project file."
         mode="loading"
       />
     );
@@ -1159,8 +1159,8 @@ function StepBody({
   if (flowState === "orientation-saved") {
     return (
       <TransitionCard
-        title="Orientation saved"
-        text="I saved the mock orientation state. Next, describe what this print needs to do."
+        title="Orientation confirmed"
+        text="Your current orientation will be used for export. Next, describe what this print needs to do."
         mode="complete"
       />
     );

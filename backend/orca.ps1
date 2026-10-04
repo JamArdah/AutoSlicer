@@ -165,16 +165,16 @@ function Invoke-OrcaRequest($Request) {
         $requestedIds = $null
         if ($null -ne $idProperty) { $requestedIds = $idProperty.Value }
         if ($requestedIds -isnot [array] -or $requestedIds.Count -gt 3) { throw 'Select up to three profiles to resolve.' }
-        $profiles = @()
+        $profiles = [Collections.Generic.List[object]]::new()
         foreach ($id in $requestedIds) {
             if (-not $catalog.byId.ContainsKey([string]$id)) { throw 'The selected profile no longer exists. Rescan Orca profiles.' }
             $entry = $catalog.byId[[string]$id]
             $resolved = Resolve-OrcaProfile $entry $catalog
-            $profiles += @{ id = $entry.id; settings = $resolved.settings; chain = @($resolved.chain) }
+            $profiles.Add(@{ id = $entry.id; settings = $resolved.settings; chain = @($resolved.chain) })
         }
-        return @{ profiles = @($profiles) }
+        return @{ profiles = @($profiles.ToArray()) }
     }
-    $profiles = @()
+    $profiles = [Collections.Generic.List[object]]::new()
     foreach ($entry in $catalog.entries) {
         $instantiation = Get-Field $entry.raw 'instantiation'
         if ($entry.source -ne 'user' -and "$instantiation" -ne 'true') { continue }
@@ -188,14 +188,14 @@ function Invoke-OrcaRequest($Request) {
         if ($entry.scope -eq 'machine' -and -not $issue -and $null -eq $volume) { $issue = 'No valid printable area and height in the resolved printer profile.' }
         $bedKeys = @('cool_plate_temp', 'eng_plate_temp', 'hot_plate_temp', 'textured_plate_temp', 'supertack_plate_temp')
         $beds = @($bedKeys | Where-Object { $settings.ContainsKey($_) })
-        $profiles += @{
+        $profiles.Add(@{
             id = $entry.id; name = $entry.name; scope = $entry.scope; source = $entry.source; vendor = $entry.vendor; account = $entry.account
             compatiblePrinters = @(Get-Field $settings 'compatible_printers' | Where-Object { $_ })
             compatibilityCondition = [string](Get-Field $settings 'compatible_printers_condition')
             nozzleDiameters = @(Get-Field $settings 'nozzle_diameter' | Where-Object { $_ })
             material = @(Get-Field $settings 'filament_type' | Where-Object { $_ })
             bedKeys = $beds; buildVolume = $volume; chain = $chain; issue = $issue
-        }
+        })
     }
     if ($profiles.Count -eq 0) { throw 'No usable profile files found. Check the installation and configuration folders.' }
     return @{ appPath = $paths.appPath; configPath = $paths.configPath; profiles = @($profiles | Sort-Object @{Expression={ $_['scope'] }}, @{Expression={ $_['name'] }}, @{Expression={ $_['id'] }}); warnings = @($catalog.warnings); scannedAt = [DateTime]::UtcNow.ToString('o') }

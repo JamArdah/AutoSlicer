@@ -3,8 +3,10 @@ import {
   disposeObject3D,
   importModelFile,
   modelFileAccept,
-  type ImportedModel
+  type ImportedModel,
+  type ModelTransform
 } from "../lib/modelImport";
+import { applyModelTransform } from '../lib/modelTransform';
 
 type ModelImportStatus = "idle" | "loading" | "ready" | "error";
 
@@ -14,6 +16,7 @@ type ModelProjectContextValue = {
   importError: string | null;
   openModelPicker: () => void;
   clearImportedModel: () => void;
+  updateTransform: (transform: ModelTransform) => void;
 };
 
 const ModelProjectContext = createContext<ModelProjectContextValue | null>(null);
@@ -41,6 +44,14 @@ export function ModelProjectProvider({ children }: { children: ReactNode }) {
   function openModelPicker() {
     setImportError(null);
     inputRef.current?.click();
+  }
+
+  function updateTransform(transform: ModelTransform) {
+    const model = activeModelRef.current;
+    if (!model) return;
+    const next = applyModelTransform(model, transform);
+    activeModelRef.current = next;
+    setImportedModel(next);
   }
 
   function clearImportedModel() {
@@ -95,7 +106,7 @@ export function ModelProjectProvider({ children }: { children: ReactNode }) {
 
   return (
     <ModelProjectContext.Provider
-      value={{ importedModel, importStatus, importError, openModelPicker, clearImportedModel }}
+      value={{ importedModel, importStatus, importError, openModelPicker, clearImportedModel, updateTransform }}
     >
       <input
         ref={inputRef}

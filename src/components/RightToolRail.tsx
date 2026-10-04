@@ -1,73 +1,73 @@
-import { useEffect, useState } from "react";
-import { rightTools } from "../data/mock";
+import { useEffect, useState, type FormEvent } from 'react';
+import { X } from 'lucide-react';
+import { rightTools } from '../data/mock';
+import { defaultModelTransform, type ModelTransform } from '../lib/modelImport';
+import { useModelProject } from './ModelProjectContext';
 
-const toolButtonSize = 52;
-const toolButtonGap = 6;
+const faceRotations: [number, number, number][] = [[0, 0, 0], [180, 0, 0], [0, 90, 0], [0, -90, 0], [90, 0, 0], [-90, 0, 0]];
 
 export function RightToolRail() {
+  const { importedModel, updateTransform, importStatus } = useModelProject();
   const [activeTool, setActiveTool] = useState<string | null>(null);
-  const [indicatorState, setIndicatorState] = useState({
-    index: 0,
-    visible: true,
-    animate: false
-  });
+  const [values, setValues] = useState(['0', '0', '0']);
+  const [face, setFace] = useState('0');
+  const [error, setError] = useState('');
+  const field = activeTool === 'Move' ? 'position' : activeTool === 'Scale' ? 'scale' : 'rotation';
+  const unit = activeTool === 'Move' ? 'mm' : activeTool === 'Scale' ? '%' : '°';
+  const enabled = !!importedModel && importStatus !== 'loading';
 
   useEffect(() => {
-    const nextIndex = activeTool ? rightTools.findIndex((tool) => tool.label === activeTool) : -1;
+    setValues((importedModel?.transform[field] ?? defaultModelTransform()[field]).map(value => String(Number(value.toFixed(4)))));
+    setError('');
+  }, [activeTool, importedModel, field]);
 
-    if (activeTool === null) {
-      setIndicatorState((current) =>
-        current.visible ? { ...current, visible: false, animate: false } : current
-      );
-      return;
-    }
+  function apply(transform: ModelTransform) {
+    try { updateTransform(transform); setError(''); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not apply this transform.'); }
+  }
 
-    setIndicatorState((current) => {
-      const isFirstSelection = !current.visible;
-      const shouldAnimate = !isFirstSelection && current.index !== nextIndex;
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!importedModel) return;
+    if (values.some(value => !value.trim())) { setError('Enter a number for each axis.'); return; }
+    apply({ ...importedModel.transform, [field]: values.map(Number) as [number, number, number] });
+  }
 
-      return {
-        index: nextIndex,
-        visible: true,
-        animate: shouldAnimate
-      };
-    });
-  }, [activeTool]);
-
-  return (
-    <aside className="right-tool-rail" aria-label="Build plate tools">
-      <div className="tool-stack" role="toolbar" aria-label="Viewer tools">
-        <span
-          className={`tool-stack__indicator ${indicatorState.visible ? "is-ready" : ""} ${indicatorState.animate ? "is-animating" : ""}`}
-          style={{
-            transform: `translateY(${indicatorState.index * (toolButtonSize + toolButtonGap)}px)`
-          }}
-          aria-hidden="true"
-        />
-        {rightTools.map((tool) => {
-          const Icon = tool.icon;
-          const isPlaceOnFace = tool.label === "Place on Face";
-
-          return (
-            <button
-              className={activeTool === tool.label ? "is-active" : ""}
-              type="button"
-              key={tool.label}
-              title={`${tool.label} mock tool`}
-              aria-label={`${tool.label} mock tool`}
-              aria-pressed={activeTool === tool.label}
-              onClick={() => {
-                setActiveTool((current) => {
-                  return current === tool.label ? null : tool.label;
-                });
-              }}
-            >
-              <Icon size={isPlaceOnFace ? 33 : 25} strokeWidth={1.8} />
-              <span className="sr-only">{tool.label}</span>
-            </button>
-          );
-        })}
-      </div>
-    </aside>
-  );
+  return <aside className="right-tool-rail" aria-label="Build plate tools">
+    {activeTool && importedModel && <section className="model-transform-panel" aria-label={`${activeTool} controls`}>
+      <header><strong>{activeTool}</strong><button type="button" aria-label="Close transform controls" onClick={() => setActiveTool(null)}><X size={15}/></button></header>
+      {activeTool === 'Basic lay-flat' ? <>
+        <p>Places a model axis downward and rests it on the plate. This does not select an individual mesh face.</p>
+        <label>Downward model axis<select value={face} onChange={event => setFace(event.target.value)}>
+          {['−Z (original bottom)', '+Z', '+X', '−X', '−Y', '+Y'].map((label, index) => <option key={label} value={index}>{label}</option>)}
+        </select></label>
+        <button type="button" disabled={!enabled} onClick={() => apply({ ...importedModel.transform, rotation: faceRotations[Number(face)], position: [importedModel.transform.position[0], importedModel.transform.position[1], 0] })}>Lay flat</button>
+      </> : <form onSubmit={submit}>
+        <p>{activeTool === 'Move' ? 'X/Y offset from plate center; Z is height above the plate.' : activeTool === 'Scale' ? '100% keeps the original size on that model axis.' : 'Rotation around printer axes. The model rests on the plate at its current Z offset.'}</p>
+        <div className="model-transform-panel__axes">{['X', 'Y', 'Z'].map((axis, index) => <label key={axis}>{axis} ({unit})
+          <input aria-label={`${activeTool} ${axis} (${unit})`} type="number" step="any" required value={values[index]} disabled={!enabled}
+            onChange={event => setValues(current => current.map((value, i) => i === index ? event.target.value : value))}/>
+        </label>)}</div>
+        <button type="submit" disabled={!enabled}>Apply {activeTool.toLowerCase()}</button>
+      </form>}
+      {error && <p className="project-export__error" role="alert">{error}</p>}
+      <footer>
+        <button type="button" disabled={!enabled} onClick={() => apply({ ...importedModel.transform, position: [0, 0, 0] })}>Center on plate</button>
+        <button type="button" disabled={!enabled} onClick={() => apply(defaultModelTransform())}>Reset transform</button>
+      </footer>
+      <small>Placement and transforms are saved in the exported 3MF. Reloading the app clears the imported model.</small>
+    </section>}
+    <div className="tool-stack" role="toolbar" aria-label="Viewer tools">
+      <span className={`tool-stack__indicator ${activeTool ? 'is-ready is-animating' : ''}`}
+        style={{ transform: `translateY(${Math.max(0, rightTools.findIndex(tool => tool.label === activeTool)) * 58}px)` }} aria-hidden="true"/>
+      {rightTools.map(tool => {
+        const Icon = tool.icon;
+        return <button className={activeTool === tool.label ? 'is-active' : ''} type="button" key={tool.label}
+          title={enabled ? tool.label : 'Import a model to use this tool'} aria-label={tool.label} aria-pressed={activeTool === tool.label}
+          disabled={!enabled} onClick={() => setActiveTool(current => current === tool.label ? null : tool.label)}>
+          <Icon size={tool.label === 'Basic lay-flat' ? 33 : 25} strokeWidth={1.8}/><span className="sr-only">{tool.label}</span>
+        </button>;
+      })}
+    </div>
+  </aside>;
 }

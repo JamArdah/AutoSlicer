@@ -8,7 +8,7 @@ const workflowHelp = [
   "Describe what the part is for so the AI can choose better settings.",
   "Mock optimization will combine your inputs into a safe print plan later.",
   "Review the suggested settings before creating the Orca-ready project.",
-  "Export the finished project to OrcaSlicer in a later phase."
+  "Export your model with the selected base profiles using Export 3MF, then review it in OrcaSlicer."
 ];
 
 export function WorkflowBar() {

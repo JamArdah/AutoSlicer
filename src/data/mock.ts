@@ -53,7 +53,7 @@ export const rightTools = [
   { label: "Move", icon: Move3D },
   { label: "Scale", icon: Scale3D },
   { label: "Rotate", icon: RotateCcw },
-  { label: "Place on Face", icon: PlaceOnFaceIcon }
+  { label: "Basic lay-flat", icon: PlaceOnFaceIcon }
 ];
 
 export const printerOptions: SelectOption[] = [

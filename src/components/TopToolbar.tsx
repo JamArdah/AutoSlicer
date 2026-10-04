@@ -5,6 +5,7 @@ import type { PageId } from "../types";
 import { useModelProject } from "./ModelProjectContext";
 import { useMockUI } from "./MockUI";
 import { useOrca } from "./OrcaContext";
+import { useProjectExport } from './ProjectExportContext';
 
 const topTabs: Array<{ id: PageId; label: string }> = [
   { id: "new-project", label: "Project" },
@@ -19,6 +20,7 @@ export function TopToolbar({ activePage, onNavigate }: { activePage: PageId; onN
   const { showToast, openModal } = useMockUI();
   const { importedModel, openModelPicker, clearImportedModel } = useModelProject();
   const { printer, scanning } = useOrca();
+  const { openExport } = useProjectExport();
   const projectTitle = importedModel ? importedModel.fileName.replace(/\.[^.]+$/, "") : "Untitled Project";
   const tabRefs = useRef<Record<PageId, HTMLButtonElement | null>>({
     dashboard: null,
@@ -88,6 +90,7 @@ export function TopToolbar({ activePage, onNavigate }: { activePage: PageId; onN
             <AppMenu
               onAction={(label) => {
                 setMenuOpen(false);
+                if (label === 'Export base project…') { openExport(); return; }
                 if (label === "New Project") {
                   clearImportedModel();
                   onNavigate("new-project");
@@ -150,6 +153,7 @@ export function TopToolbar({ activePage, onNavigate }: { activePage: PageId; onN
             </button>
           ))}
         </nav>
+        <button className="project-export-shortcut" type="button" onClick={() => openExport()}>Export 3MF</button>
       </div>
     </header>
   );
@@ -165,7 +169,7 @@ function AppMenu({ onAction }: { onAction: (label: string) => void }) {
       <MenuItem icon={<Save size={16} />} label="Save Project as..." shortcut="Ctrl+Shift+S" onAction={onAction} />
       <MenuDivider />
       <MenuItem icon={<FolderOpen size={16} />} label="Import model..." onAction={onAction} />
-      <MenuItem label="Export" submenu onAction={onAction} />
+      <MenuItem label="Export base project…" onAction={onAction} />
       <MenuDivider />
       <MenuItem icon={<Undo2 size={16} />} label="Quit" onAction={onAction} />
     </div>

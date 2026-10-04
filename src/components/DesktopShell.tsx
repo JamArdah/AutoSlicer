@@ -7,6 +7,7 @@ import { RightToolRail } from "./RightToolRail";
 import { TopToolbar } from "./TopToolbar";
 import { WorkflowBar } from "./WorkflowBar";
 import { OrcaProvider } from "./OrcaContext";
+import { ProjectExportProvider } from "./ProjectExportContext";
 
 export function DesktopShell({
   activePage,
@@ -20,9 +21,10 @@ export function DesktopShell({
   const fullWorkspacePage = activePage === "settings" || activePage === "history" || activePage === "connect-orca";
 
   return (
-    <MockUIProvider>
       <OrcaProvider>
       <ModelProjectProvider>
+      <ProjectExportProvider>
+      <MockUIProvider>
         <div className="desktop-shell">
           <TopToolbar activePage={activePage} onNavigate={onNavigate} />
           <div className="app-workbench">
@@ -34,8 +36,9 @@ export function DesktopShell({
             <WorkflowBar />
           </div>
         </div>
+    </MockUIProvider>
+      </ProjectExportProvider>
       </ModelProjectProvider>
       </OrcaProvider>
-    </MockUIProvider>
   );
 }

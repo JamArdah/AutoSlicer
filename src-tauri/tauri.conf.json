@@ -10,6 +10,9 @@
     "frontendDist": "../dist"
   },
   "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.ico", "icons/128x128.png"],
     "resources": { "../backend/orca.ps1": "backend/orca.ps1" }
   },
   "app": {

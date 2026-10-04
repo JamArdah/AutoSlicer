@@ -25,14 +25,28 @@ export type ImportedModel = {
   triangleCount: number;
   meshCount: number;
   warnings: string[];
+  transform: ModelTransform;
+  revision: number;
 };
+
+// Printer axes: X right, Y toward the rear, Z up. Position is relative to plate center,
+// with Z measuring the bottom of the transformed model above the plate.
+export type ModelTransform = {
+  position: [number, number, number];
+  rotation: [number, number, number];
+  scale: [number, number, number];
+};
+
+export function defaultModelTransform(): ModelTransform {
+  return { position: [0, 0, 0], rotation: [0, 0, 0], scale: [100, 100, 100] };
+}
 
 export const buildPlateSizeMm = 256;
 export const sceneUnitsPerMm = 7.2 / buildPlateSizeMm;
 export const modelFileAccept = ".stl,.3mf,model/stl,application/vnd.ms-package.3dmanufacturing-3dmodel+xml";
 
 const maximumModelFileBytes = 256 * 1024 * 1024;
-const plateSurfaceSceneY = 0.052;
+export const plateSurfaceSceneY = 0.052;
 const defaultModelColor = new Color("#18cfc3");
 
 export async function importModelFile(file: File): Promise<ImportedModel> {
@@ -94,16 +108,23 @@ export async function importModelFile(file: File): Promise<ImportedModel> {
   modelRoot.position.y += plateSurfaceSceneY - scaledBounds.min.y;
   modelRoot.updateMatrixWorld(true);
 
+  const transformRoot = new Group();
+  transformRoot.name = `${file.name}:transform`;
+  transformRoot.add(modelRoot);
+  transformRoot.updateMatrixWorld(true);
+
   return {
     id: `${file.name}:${file.size}:${file.lastModified}:${performance.now()}`,
     fileName: file.name,
     fileSizeBytes: file.size,
     format,
-    object: modelRoot,
+    object: transformRoot,
     dimensionsMm,
     triangleCount,
     meshCount,
-    warnings
+    warnings,
+    transform: defaultModelTransform(),
+    revision: 0
   };
 }
 

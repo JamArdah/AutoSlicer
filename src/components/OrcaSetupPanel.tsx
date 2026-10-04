@@ -46,7 +46,7 @@ export function OrcaSetupPanel() {
           {[orca.filament, orca.process].filter(p => p?.compatibilityCondition).length > 0 ? <p className="orca-warning">One or more profiles include an Orca compatibility expression. Exact printer lists are filtered; expressions need review in Orca.</p> : null}
           {orca.resolving ? <p role="status">Loading selected profile values…</p> : null}
           {orca.resolveError ? <p className="orca-error" role="alert">{orca.resolveError}</p> : null}
-          {orca.ready ? <p className="orca-status" role="status">Base setup loaded and saved locally. Optimization and 3MF export remain mock-only.</p> : null}
+          {orca.ready ? <p className="orca-status" role="status">Base setup loaded and saved locally. Use Export 3MF to save your model with these base profiles. Optimization remains mock-only.</p> : null}
           {orca.resolved.length ? <details><summary>Resolved profile details</summary>{orca.resolved.map(profile => <p key={profile.id}>{orca.catalog?.profiles.find(p => p.id === profile.id)?.name}: {Object.keys(profile.settings).length} fields · {profile.chain.length ? `Inherits ${profile.chain.join(' → ')}` : 'No parent profile'}</p>)}</details> : null}
         </section>
       ) : null}
