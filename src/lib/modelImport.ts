@@ -27,6 +27,7 @@ export type ImportedModel = {
   warnings: string[];
   transform: ModelTransform;
   revision: number;
+  sourceBytes: Uint8Array;
 };
 
 // Printer axes: X right, Y toward the rear, Z up. Position is relative to plate center,
@@ -124,7 +125,8 @@ export async function importModelFile(file: File): Promise<ImportedModel> {
     meshCount,
     warnings,
     transform: defaultModelTransform(),
-    revision: 0
+    revision: 0,
+    sourceBytes: new Uint8Array(buffer)
   };
 }
 

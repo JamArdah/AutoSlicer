@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { CheckCircle2, X } from "lucide-react";
 import { useProjectExport } from './ProjectExportContext';
+import { RecommendationReview } from './RecommendationReview';
 
 type ModalAction = {
   label: string;
@@ -14,14 +15,7 @@ type ModalState = {
   actions: ModalAction[];
 };
 
-type OptimizationChange = {
-  setting: string;
-  value: string;
-  reason: string;
-};
-
 type OptimizationOverlayState = {
-  items: OptimizationChange[];
   onComplete?: () => void;
 };
 
@@ -30,7 +24,7 @@ type MockUIContextValue = {
   openModal: (modal: { title: string; body: ReactNode; actions?: ModalAction[] }) => void;
   closeModal: () => void;
   confirm: (title: string, body: ReactNode, onConfirm?: () => void) => void;
-  showOptimizationComplete: (items: OptimizationChange[], onComplete?: () => void) => void;
+  showOptimizationComplete: (onComplete?: () => void) => void;
 };
 
 const MockUIContext = createContext<MockUIContextValue | null>(null);
@@ -75,8 +69,8 @@ export function MockUIProvider({ children }: { children: ReactNode }) {
     });
   }
 
-  function showOptimizationComplete(items: OptimizationChange[], onComplete?: () => void) {
-    setOptimizationOverlay({ items, onComplete });
+  function showOptimizationComplete(onComplete?: () => void) {
+    setOptimizationOverlay({ onComplete });
   }
 
   const value = useMemo(
@@ -96,7 +90,6 @@ export function MockUIProvider({ children }: { children: ReactNode }) {
       {modal ? <MockModal modal={modal} onClose={closeModal} /> : null}
       {optimizationOverlay ? (
         <OptimizationCompleteOverlay
-          items={optimizationOverlay.items}
           onClose={() => setOptimizationOverlay(null)}
           onComplete={optimizationOverlay.onComplete}
         />
@@ -148,11 +141,9 @@ function MockModal({ modal, onClose }: { modal: ModalState; onClose: () => void 
 }
 
 function OptimizationCompleteOverlay({
-  items,
   onClose,
   onComplete
 }: {
-  items: OptimizationChange[];
   onClose: () => void;
   onComplete?: () => void;
 }) {
@@ -166,29 +157,12 @@ function OptimizationCompleteOverlay({
             <CheckCircle2 size={22} />
           </div>
           <div>
-            <h2 id="optimization-overlay-title">Mock optimization preview</h2>
+            <h2 id="optimization-overlay-title">Offline mock validation review</h2>
           </div>
         </header>
 
         <div className="optimization-overlay__body">
-          <p>These example changes have not been applied. Export uses your selected base profiles unchanged.</p>
-          <div className="optimization-overlay__credits" aria-label="Mock credits used">
-            <span>Mock credits used</span>
-            <strong>320</strong>
-            <small>No real billing active</small>
-          </div>
-
-          <div className="optimization-overlay__list">
-            {items.map((item) => (
-              <article className="optimization-overlay__row" key={item.setting}>
-                <div className="optimization-overlay__row-label">
-                  <strong>{item.setting}</strong>
-                  <span>{item.value}</span>
-                </div>
-                <p>{item.reason}</p>
-              </article>
-            ))}
-          </div>
+          <RecommendationReview/>
 
           <div className="optimization-overlay__footer">
             <button className="optimization-overlay__button optimization-overlay__button--secondary" type="button" onClick={onClose}>Close preview</button>

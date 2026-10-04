@@ -14,7 +14,8 @@ import {
   UserRound,
   X
 } from "lucide-react";
-import { optimizationChanges } from "../data/mock";
+import { useValidation } from './ValidationContext';
+import { ManualOverridesEditor } from './ManualOverridesEditor';
 import { AutoSlicerLogo } from "./AutoSlicerLogo";
 import { PromptBox } from "./controls";
 import { useModelProject } from "./ModelProjectContext";
@@ -154,9 +155,8 @@ const aiPassOptions: { label: AIPassType; helper: string; placeholder?: boolean 
   { label: "Premium Deep Pass", helper: "Highest detail, placeholder only", placeholder: true }
 ];
 
-const builtInManualOverrides = ["Ironing: Disabled", "Infill Density: 25%"];
-
 export function AIAssistantPanel() {
+  const { overrides, registry, removeOverride, runMock } = useValidation();
   const { showToast, openModal, closeModal, confirm, showOptimizationComplete } = useMockUI();
   const { importedModel, importStatus, importError, openModelPicker, clearImportedModel } = useModelProject();
   const [flowState, setFlowState] = useState<FlowState>("no-model");
@@ -182,7 +182,6 @@ export function AIAssistantPanel() {
   const [selectedPresets, setSelectedPresets] = useState<string[]>([]);
   const [deletePresetMode, setDeletePresetMode] = useState(false);
   const [aiPassType, setAiPassType] = useState<AIPassType>("Standard Optimization");
-  const [manualOverrideChips, setManualOverrideChips] = useState<string[]>([]);
   const promptAreaRef = useRef<HTMLDivElement | null>(null);
   const optimizationOverlayShownRef = useRef(false);
   const handledModelIdRef = useRef<string | null>(null);
@@ -505,6 +504,8 @@ export function AIAssistantPanel() {
   }
 
   function beginOptimization() {
+    try { runMock(description, aiPassType !== 'Standard Optimization', selectedPresets.includes('Best Surface Finish') ? ['surface_quality_priority'] : []); }
+    catch (error) { openModal({ title: 'Mock validation could not run', body: <p>{String(error)}</p> }); return; }
     setFlowState("optimizing");
     setShowRequiredInfo(false);
     optimizationOverlayShownRef.current = false;
@@ -531,11 +532,11 @@ export function AIAssistantPanel() {
 
     optimizationOverlayShownRef.current = true;
     setFlowState("optimization-ready");
-    showOptimizationComplete(optimizationChanges, handleOrcaHandoffComplete);
+    showOptimizationComplete(handleOrcaHandoffComplete);
   }
 
   function sendAgainToOrca() {
-    showOptimizationComplete(optimizationChanges, handleOrcaHandoffComplete);
+    showOptimizationComplete(handleOrcaHandoffComplete);
   }
 
   function resetProject() {
@@ -586,9 +587,9 @@ export function AIAssistantPanel() {
             removable: true
           }
         ]),
-    ...manualOverrideChips.map((override) => ({
-      id: `override:${override}`,
-      label: override,
+    ...overrides.map((override) => ({
+      id: `override:${override.key}`,
+      label: `${registry?.byKey.get(override.key)?.display_name ?? override.key}: ${override.raw}`,
       tone: "override" as const,
       removable: true
     }))
@@ -671,33 +672,23 @@ export function AIAssistantPanel() {
       return;
     }
 
-    setManualOverrideChips((current) => current.filter((override) => override !== chip.label));
+    try { removeOverride(chip.id.replace(/^override:/, '')); }
+    catch (error) { openModal({ title: 'Override could not be removed', body: <p>{String(error)}</p> }); }
   }
 
   function openCurrentOverrides() {
     closePlusMenu();
     openModal({
       title: "Current Manual Overrides",
-      body: (
-        <div className="plus-menu-modal-list">
-          {[...builtInManualOverrides, ...manualOverrideChips].map((override) => (
-            <span key={override}><strong>{override.split(":")[0]}</strong>{override.split(":").slice(1).join(":").trim()}</span>
-          ))}
-        </div>
-      )
+      body: <ManualOverridesEditor/>
     });
-  }
-
-  function saveManualOverride(label: string) {
-    setManualOverrideChips((current) => (current.includes(label) ? current : [...current, label]));
-    closeModal();
   }
 
   function openManualOverrideModal() {
     closePlusMenu();
     openModal({
       title: "Add Manual Override",
-      body: <ManualOverrideForm onSave={saveManualOverride} />
+      body: <ManualOverridesEditor/>
     });
   }
 
@@ -937,7 +928,7 @@ function PromptPlusMenu({
             <button type="button" role="menuitem" onClick={onViewOverrides}>
               <span>
                 <strong>View Current Overrides</strong>
-                <small>See mock locked values</small>
+                <small>See validated exact test values</small>
               </span>
             </button>
           </div>
@@ -1583,7 +1574,7 @@ function OptimizationCompleteTransition({ runId, onComplete }: { runId: number; 
         <span className="ai-final-review-card__check" aria-hidden="true">
           <Check size={14} />
         </span>
-        <strong className="ai-final-review-card__title">Optimization complete</strong>
+        <strong className="ai-final-review-card__title">Mock validation review ready</strong>
       </header>
     </div>
   );

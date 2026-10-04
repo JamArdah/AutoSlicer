@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "test:validation": "node --test backend/validation.test.mjs",
     "test:orca": "node --test backend/orca.test.mjs",
     "test:export": "node --test backend/export.test.mjs",
     "typecheck": "tsc --noEmit",

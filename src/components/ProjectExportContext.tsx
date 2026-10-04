@@ -69,7 +69,7 @@ export function ProjectExportProvider({ children }: { children: ReactNode }) {
         <header className="mock-modal__header"><h2 id="export-title">Export base project</h2>
           <button type="button" aria-label="Close export" disabled={busy} onClick={() => setVisible(false)}><X size={16}/></button></header>
         <div className="mock-modal__body">
-          <p>Creates a real, single-plate Orca project using your model’s current placement and selected base profiles. AI recommendations and mock manual overrides are not applied.</p>
+          <p>Creates a real, single-plate Orca project using your model’s current placement and selected base profiles. Test-registry recommendations and Manual Overrides are preview-only and are not applied to this export.</p>
           <dl><dt>Model</dt><dd>{importedModel?.fileName ?? 'Import a model first'}</dd>
             <dt>Printer</dt><dd>{printer?.name ?? 'Choose Orca setup'}</dd>
             <dt>Filament</dt><dd>{filament?.name ?? 'Choose a filament'}</dd>

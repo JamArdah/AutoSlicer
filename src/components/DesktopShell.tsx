@@ -8,6 +8,7 @@ import { TopToolbar } from "./TopToolbar";
 import { WorkflowBar } from "./WorkflowBar";
 import { OrcaProvider } from "./OrcaContext";
 import { ProjectExportProvider } from "./ProjectExportContext";
+import { ValidationProvider } from './ValidationContext';
 
 export function DesktopShell({
   activePage,
@@ -18,11 +19,12 @@ export function DesktopShell({
   onNavigate: (page: PageId) => void;
   children: ReactNode;
 }) {
-  const fullWorkspacePage = activePage === "settings" || activePage === "history" || activePage === "connect-orca";
+  const fullWorkspacePage = activePage === "settings" || activePage === "history" || activePage === "connect-orca" || activePage === "manual-overrides";
 
   return (
       <OrcaProvider>
       <ModelProjectProvider>
+      <ValidationProvider>
       <ProjectExportProvider>
       <MockUIProvider>
         <div className="desktop-shell">
@@ -38,6 +40,7 @@ export function DesktopShell({
         </div>
     </MockUIProvider>
       </ProjectExportProvider>
+      </ValidationProvider>
       </ModelProjectProvider>
       </OrcaProvider>
   );

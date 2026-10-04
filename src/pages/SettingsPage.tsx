@@ -3,12 +3,12 @@ import { AlertTriangle, FolderOpen, Lock, RotateCcw } from "lucide-react";
 import { CompactTable, DataRow, LockNote, SelectField, SegmentControl, Toggle } from "../components/controls";
 import { useMockUI } from "../components/MockUI";
 import { OrcaSetupPanel } from "../components/OrcaSetupPanel";
+import { ManualOverridesEditor } from '../components/ManualOverridesEditor';
+import { RecommendationReview } from '../components/RecommendationReview';
 import {
   settingsCategories,
   settingsCreditUsageColumns,
   settingsCreditUsageRows,
-  settingsManualOverrideColumns,
-  settingsManualOverrideRows,
   settingsOptimizationGoals,
   settingsPrivacyStatus,
   settingsRoutingGroups,
@@ -267,33 +267,8 @@ function PrivacySettings() {
 }
 
 function ManualOverrideSettings() {
-  return (
-    <>
-      <SettingsCard title="Manual Overrides">
-        <SettingRow label="Manual Overrides enabled" description="Allow exact user-entered values to override AI recommendations.">
-          <Toggle checked />
-        </SettingRow>
-        <SettingRow label="Require value when locking a setting" description="Safety rule: locked settings need an exact value.">
-          <ReadonlyValue locked>Locked on</ReadonlyValue>
-        </SettingRow>
-        <SettingRow label="Validate override values before saving" description="Use future registry validation before saving values.">
-          <Toggle checked />
-        </SettingRow>
-        <SettingRow label="Warn on risky values" description="Show warnings for possible but risky settings.">
-          <Toggle checked />
-        </SettingRow>
-        <SettingRow label="Block impossible values" description="Prevent values outside future hard limits.">
-          <Toggle checked />
-        </SettingRow>
-      </SettingsCard>
-      <SettingsCard title="Current manual overrides">
-        <CompactTable columns={settingsManualOverrideColumns} rows={settingsManualOverrideRows} />
-        <SettingRow label="Manage Manual Overrides" description="Opens the dedicated override screen later.">
-          <MockButton>Manage Manual Overrides</MockButton>
-        </SettingRow>
-      </SettingsCard>
-    </>
-  );
+  return <><SettingsCard title="Validated Manual Overrides"><ManualOverridesEditor/></SettingsCard>
+    <SettingsCard title="Offline recommendation review"><RecommendationReview/></SettingsCard></>;
 }
 
 function OptimizationDefaultSettings() {

@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { bedLabels, emptyOrcaSelection, profilesForPrinter, readOrca, type OrcaCatalog, type OrcaSelection, type ResolvedProfile } from '../lib/orca';
+import { bedLabels, emptyOrcaSelection, profilesForPrinter, readOrca, restoreProjectSelection, type OrcaCatalog, type OrcaSelection, type ResolvedProfile } from '../lib/orca';
+import type { ProjectSetup } from '../lib/projectFile';
 
 const storageKey = 'autoslicer-orca-setup-v1';
 type SavedSetup = { appPath: string; configPath: string; selection: OrcaSelection };
@@ -31,6 +32,16 @@ function useOrcaState() {
   const [storageError, setStorageError] = useState<string | null>(null);
   const scanSequence = useRef(0);
   const autoScanStarted = useRef(false);
+  const pendingSetup = useRef<ProjectSetup | null>(null);
+  const [projectSetupWarnings, setProjectSetupWarnings] = useState<string[]>([]);
+  function restoreSetup(setup: ProjectSetup) {
+    setResolved([]);
+    if (!catalog) { pendingSetup.current = setup; setSelection({ ...emptyOrcaSelection }); setProjectSetupWarnings(['Connect your local Orca setup to check the saved profile selections.']); return; }
+    pendingSetup.current = null;
+    const result = restoreProjectSelection(catalog, setup);
+    setSelection(result.selection); setProjectSetupWarnings(result.warnings);
+  }
+  useEffect(() => { if (catalog && pendingSetup.current) restoreSetup(pendingSetup.current); }, [catalog]);
 
   async function scan(nextApp = appPath, nextConfig = configPath) {
     const sequence = ++scanSequence.current;
@@ -89,6 +100,7 @@ function useOrcaState() {
   }, [catalog, selection.machine, selection.filament, selection.process]);
 
   function choose(scope: keyof OrcaSelection, id: string) {
+    pendingSetup.current = null; setProjectSetupWarnings([]);
     setSelection(current => {
       if (scope === 'machine') return { ...emptyOrcaSelection, machine: id };
       if (scope === 'filament') return { ...current, filament: id, bed: '' };
@@ -102,7 +114,7 @@ function useOrcaState() {
   const ready = !!(catalog && printer && filament && process && filament.bedKeys.includes(selection.bed)
     && [selection.machine, selection.filament, selection.process].every(id => resolved.some(p => p.id === id)) && !resolving && !resolveError);
   return { appPath, configPath, catalog, selection, scanning, error, resolved, resolving, resolveError, storageError,
-    printer, filament, process, buildVolume, ready, scan, choose };
+    printer, filament, process, buildVolume, ready, scan, choose, restoreSetup, projectSetupWarnings };
 }
 
 const OrcaContext = createContext<ReturnType<typeof useOrcaState> | null>(null);

@@ -1,0 +1,8 @@
+{
+  "registry_version": "0.1.0",
+  "supported_orca_versions": [],
+  "last_updated": null,
+  "known_setting_count": 5,
+  "notes": "Five explicitly synthetic test settings. Not a production Orca registry; never apply these keys to real exports.",
+  "test_only": true
+}

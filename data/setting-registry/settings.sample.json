@@ -1,0 +1,266 @@
+[
+  {
+    "orca_key": "test_layer_height",
+    "display_name": "Test Layer Height",
+    "category": "Layer Strategy",
+    "profile_scope": "process",
+    "value_type": "number",
+    "unit": "mm",
+    "evaluation_tier": "core",
+    "tier_reason": "Layer height affects surface quality, print time, detail preservation, and layer strength for most prints.",
+    "conditional_triggers": [],
+    "simple_description": "Controls the height of each printed layer.",
+    "detailed_description": "Lower layer heights can improve surface quality and detail but increase print time. Higher layer heights reduce print time but may reduce detail and increase visible layer lines.",
+    "tags": [
+      "quality",
+      "print_time",
+      "detail",
+      "surface_finish",
+      "strength"
+    ],
+    "safe_range": {
+      "min": 0.08,
+      "max": 0.32
+    },
+    "orca_allowed_range": {
+      "min": 0.04,
+      "max": 0.4
+    },
+    "common_values": [
+      0.08,
+      0.12,
+      0.16,
+      0.2,
+      0.24,
+      0.28
+    ],
+    "depends_on": [
+      "nozzle_diameter"
+    ],
+    "related_settings": [
+      "adaptive_layer_height"
+    ],
+    "conflicts": [],
+    "sensitive": false,
+    "requires_validation": true,
+    "normal_review_priority": "high",
+    "deep_pass_review_priority": "always",
+    "validation_rules": [
+      "printer_ratio"
+    ],
+    "test_only": true,
+    "test_base_value": 0.2,
+    "printer_limit": {
+      "key": "nozzle_diameter",
+      "min_ratio": 0.1,
+      "max_ratio": 0.8
+    }
+  },
+  {
+    "orca_key": "test_sparse_infill_density",
+    "display_name": "Test Infill Density",
+    "category": "Infill",
+    "profile_scope": "process",
+    "value_type": "percent",
+    "unit": "%",
+    "evaluation_tier": "core",
+    "tier_reason": "Infill density affects strength, weight, print time, and material usage for most prints.",
+    "conditional_triggers": [],
+    "simple_description": "Controls how much internal infill is printed.",
+    "detailed_description": "Higher infill can increase stiffness and strength but increases print time and material use. It is more important for functional parts than decorative prints.",
+    "tags": [
+      "strength",
+      "weight",
+      "filament_usage",
+      "print_time",
+      "functional_parts"
+    ],
+    "safe_range": {
+      "min": 0,
+      "max": 100
+    },
+    "orca_allowed_range": {
+      "min": 0,
+      "max": 100
+    },
+    "common_values": [
+      5,
+      10,
+      15,
+      20,
+      25,
+      40,
+      60
+    ],
+    "depends_on": [
+      "sparse_infill_pattern",
+      "wall_loops",
+      "top_shell_layers",
+      "bottom_shell_layers"
+    ],
+    "related_settings": [
+      "sparse_infill_pattern",
+      "wall_loops"
+    ],
+    "conflicts": [],
+    "sensitive": false,
+    "requires_validation": true,
+    "normal_review_priority": "high",
+    "deep_pass_review_priority": "high",
+    "validation_rules": [
+      "must_be_percent"
+    ],
+    "test_only": true,
+    "test_base_value": 15
+  },
+  {
+    "orca_key": "test_enable_support",
+    "display_name": "Test Enable Supports",
+    "category": "Supports",
+    "profile_scope": "process",
+    "value_type": "boolean",
+    "unit": null,
+    "evaluation_tier": "core",
+    "tier_reason": "Support decisions affect success, surface quality, material use, and post-processing on many models.",
+    "conditional_triggers": [],
+    "simple_description": "Controls whether supports are generated.",
+    "detailed_description": "Supports help print overhangs and unsupported areas but can increase material use, print time, and surface scarring.",
+    "tags": [
+      "supports",
+      "overhangs",
+      "surface_quality",
+      "filament_usage",
+      "failure_risk"
+    ],
+    "safe_range": null,
+    "orca_allowed_range": null,
+    "common_values": [
+      true,
+      false
+    ],
+    "depends_on": [
+      "support_type",
+      "support_top_z_distance",
+      "support_xy_distance"
+    ],
+    "related_settings": [
+      "support_type",
+      "support_top_z_distance",
+      "support_interface"
+    ],
+    "conflicts": [],
+    "sensitive": true,
+    "requires_validation": true,
+    "normal_review_priority": "high",
+    "deep_pass_review_priority": "always",
+    "validation_rules": [
+      "must_be_boolean"
+    ],
+    "test_only": true,
+    "test_base_value": false
+  },
+  {
+    "orca_key": "test_ironing_enabled",
+    "display_name": "Test Ironing",
+    "category": "Top Surface",
+    "profile_scope": "process",
+    "value_type": "boolean",
+    "unit": null,
+    "evaluation_tier": "conditional",
+    "tier_reason": "Ironing is mainly relevant when top surface finish is important and the user allows it.",
+    "conditional_triggers": [
+      "surface_quality_priority",
+      "visible_top_surface",
+      "manual_override",
+      "deep_pass"
+    ],
+    "simple_description": "Smooths top surfaces by passing the nozzle over them with low flow.",
+    "detailed_description": "Ironing can improve flat top surfaces but may add time and can create artifacts depending on material and machine behavior.",
+    "tags": [
+      "surface_finish",
+      "top_surface",
+      "print_time",
+      "visual_quality"
+    ],
+    "safe_range": null,
+    "orca_allowed_range": null,
+    "common_values": [
+      true,
+      false
+    ],
+    "depends_on": [
+      "top_surface_pattern",
+      "top_shell_layers"
+    ],
+    "related_settings": [
+      "ironing_flow",
+      "ironing_speed"
+    ],
+    "conflicts": [],
+    "sensitive": true,
+    "requires_validation": true,
+    "normal_review_priority": "medium",
+    "deep_pass_review_priority": "high",
+    "validation_rules": [
+      "must_be_boolean"
+    ],
+    "test_only": true,
+    "test_base_value": true
+  },
+  {
+    "orca_key": "test_brim_width",
+    "display_name": "Test Brim Width",
+    "category": "Bed Adhesion",
+    "profile_scope": "process",
+    "value_type": "number",
+    "unit": "mm",
+    "evaluation_tier": "conditional",
+    "tier_reason": "Brim width is most relevant when bed adhesion risk is detected.",
+    "conditional_triggers": [
+      "small_bed_contact",
+      "tall_thin_model",
+      "warping_risk",
+      "low_failure_risk",
+      "manual_override",
+      "deep_pass"
+    ],
+    "simple_description": "Adds extra material around the first layer to improve bed adhesion.",
+    "detailed_description": "A larger brim can help prevent detachment and warping but increases material use and post-processing.",
+    "tags": [
+      "bed_adhesion",
+      "warping",
+      "failure_risk",
+      "filament_usage"
+    ],
+    "safe_range": {
+      "min": 0,
+      "max": 20
+    },
+    "orca_allowed_range": {
+      "min": 0,
+      "max": 50
+    },
+    "common_values": [
+      0,
+      2,
+      5,
+      8,
+      10
+    ],
+    "depends_on": [],
+    "related_settings": [
+      "first_layer_bed_temperature",
+      "first_layer_speed"
+    ],
+    "conflicts": [],
+    "sensitive": false,
+    "requires_validation": true,
+    "normal_review_priority": "medium",
+    "deep_pass_review_priority": "high",
+    "validation_rules": [
+      "must_be_non_negative"
+    ],
+    "test_only": true,
+    "test_base_value": 0
+  }
+]

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ChangeEvent, type ReactNode, type Dispatch, type SetStateAction } from "react";
 import {
   disposeObject3D,
   importModelFile,
@@ -7,6 +7,7 @@ import {
   type ModelTransform
 } from "../lib/modelImport";
 import { applyModelTransform } from '../lib/modelTransform';
+import { defaultProjectInputs, type ProjectInputs, type SavedReview } from '../lib/projectFile';
 
 type ModelImportStatus = "idle" | "loading" | "ready" | "error";
 
@@ -17,6 +18,11 @@ type ModelProjectContextValue = {
   openModelPicker: () => void;
   clearImportedModel: () => void;
   updateTransform: (transform: ModelTransform) => void;
+  inputs: ProjectInputs;
+  setInputs: Dispatch<SetStateAction<ProjectInputs>>;
+  historicalReview: SavedReview | null;
+  origin: 'import' | 'project';
+  replaceProject: (model: ImportedModel, inputs: ProjectInputs, review: SavedReview | null) => void;
 };
 
 const ModelProjectContext = createContext<ModelProjectContextValue | null>(null);
@@ -28,6 +34,9 @@ export function ModelProjectProvider({ children }: { children: ReactNode }) {
   const [importedModel, setImportedModel] = useState<ImportedModel | null>(null);
   const [importStatus, setImportStatus] = useState<ModelImportStatus>("idle");
   const [importError, setImportError] = useState<string | null>(null);
+  const [inputs, setInputs] = useState(defaultProjectInputs);
+  const [historicalReview, setHistoricalReview] = useState<SavedReview | null>(null);
+  const [origin, setOrigin] = useState<'import' | 'project'>('import');
 
   useEffect(() => {
     activeModelRef.current = importedModel;
@@ -56,6 +65,8 @@ export function ModelProjectProvider({ children }: { children: ReactNode }) {
 
   function clearImportedModel() {
     importSequenceRef.current += 1;
+    activeModelRef.current = null;
+    setInputs(defaultProjectInputs()); setHistoricalReview(null); setOrigin('import');
     setImportedModel((current) => {
       if (current) {
         window.setTimeout(() => disposeObject3D(current.object), 0);
@@ -64,6 +75,14 @@ export function ModelProjectProvider({ children }: { children: ReactNode }) {
     });
     setImportStatus("idle");
     setImportError(null);
+  }
+
+  function replaceProject(model: ImportedModel, nextInputs: ProjectInputs, review: SavedReview | null) {
+    importSequenceRef.current += 1;
+    activeModelRef.current = model;
+    setImportedModel(current => { if (current) window.setTimeout(() => disposeObject3D(current.object), 0); return model; });
+    setInputs(nextInputs); setHistoricalReview(review); setOrigin('project');
+    setImportStatus('ready'); setImportError(null);
   }
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
@@ -87,6 +106,8 @@ export function ModelProjectProvider({ children }: { children: ReactNode }) {
         return;
       }
 
+      activeModelRef.current = nextModel;
+      setInputs(defaultProjectInputs()); setHistoricalReview(null); setOrigin('import');
       setImportedModel((current) => {
         if (current) {
           window.setTimeout(() => disposeObject3D(current.object), 0);
@@ -106,7 +127,7 @@ export function ModelProjectProvider({ children }: { children: ReactNode }) {
 
   return (
     <ModelProjectContext.Provider
-      value={{ importedModel, importStatus, importError, openModelPicker, clearImportedModel, updateTransform }}
+      value={{ importedModel, importStatus, importError, openModelPicker, clearImportedModel, updateTransform, inputs, setInputs, historicalReview, origin, replaceProject }}
     >
       <input
         ref={inputRef}
@@ -129,4 +150,9 @@ export function useModelProject() {
   }
 
   return context;
+}
+
+export function useProjectInput<K extends keyof ProjectInputs>(key: K): [ProjectInputs[K], Dispatch<SetStateAction<ProjectInputs[K]>>] {
+  const { inputs, setInputs } = useModelProject();
+  return [inputs[key], value => setInputs(current => ({ ...current, [key]: typeof value === 'function' ? (value as (previous: ProjectInputs[K]) => ProjectInputs[K])(current[key]) : value }))];
 }
