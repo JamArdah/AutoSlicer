@@ -3,7 +3,7 @@ import type { ManualOverride, Recommendation } from './settingValidation.ts';
 import type { ModelAnalysis } from './modelAnalysis.ts';
 
 export type ProviderId = 'mock' | 'managed-cloud' | 'bring-your-own-key' | 'future-local';
-export type MockRequest = { registry: SettingRegistry; description: string; overrides: ManualOverride[]; lessons?: string[]; geometry?: ModelAnalysis | null };
+export type MockRequest = { registry: SettingRegistry; description: string; overrides: ManualOverride[]; lessons?: string[]; geometry?: ModelAnalysis | null; orientationPreference?: 'keep' | 'allow' };
 export type ProviderResult = { provider: 'MockProvider'; mode: 'offline-rule-based'; recommendations: Recommendation[] };
 
 export function requestRecommendations(provider: ProviderId, request: MockRequest): ProviderResult {

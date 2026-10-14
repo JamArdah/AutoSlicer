@@ -179,7 +179,23 @@ function Get-BuildVolume($Settings) {
     $heightText = [string](Get-Field $Settings 'printable_height')
     if (-not [double]::TryParse($heightText, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$height) -or $height -le 0 -or $height -gt 10000) { return $null }
     if ($width -le 0 -or $depth -le 0 -or $width -gt 10000 -or $depth -gt 10000) { return $null }
-    return @{ width = $width; depth = $depth; height = $height; minX = $minX; minY = $minY; polygon = $points }
+    $volume = @{ width = $width; depth = $depth; height = $height; minX = $minX; minY = $minY; polygon = $points; exclusions = @() }
+    $excluded = @()
+    $exclusionValues = $(if ($Settings.ContainsKey('bed_exclude_area') -and $null -ne $Settings['bed_exclude_area']) { @($Settings['bed_exclude_area']) } else { @() })
+    foreach ($point in @($exclusionValues)) {
+        if ($null -eq $point) { continue }
+        if ($point -isnot [string] -or $point -notmatch '^(-?\d+(?:\.\d+)?)x(-?\d+(?:\.\d+)?)$' -or $excluded.Count -ge 512) {
+            $volume.exclusionError = 'The printer has unsupported or invalid bed exclusion data. Correct its Orca profile before exporting.'
+            return $volume
+        }
+        $excluded += ,@([double]::Parse($Matches[1], [Globalization.CultureInfo]::InvariantCulture), [double]::Parse($Matches[2], [Globalization.CultureInfo]::InvariantCulture))
+    }
+    # Orca commonly represents an unused exclusion as four identical zero points.
+    if ($excluded.Count -gt 0 -and @($excluded | Where-Object { $_[0] -ne 0 -or $_[1] -ne 0 }).Count -gt 0) {
+        if ($excluded.Count -lt 3) { $volume.exclusionError = 'The printer bed exclusion has fewer than three points. Correct its Orca profile.' }
+        else { $volume.exclusions = @(,$excluded) }
+    }
+    return $volume
 }
 
 function Read-OrcaChoices($Paths, $Catalog) {

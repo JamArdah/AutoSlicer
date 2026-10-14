@@ -8,6 +8,7 @@ import type { FilamentSlot } from './modelColors.ts';
 
 export type ProjectInputs = {
   description: string; prompt: string; orientationConfirmed: boolean;
+  orientationPreference?: 'keep' | 'allow';
   answers: Partial<Record<'purpose' | 'priority' | 'material' | 'supports', string>>;
   safeDefaultsAccepted: boolean; selectedPresets: string[];
   aiPassType: 'Standard Optimization' | 'Deep Pass' | 'Premium Deep Pass';
@@ -15,6 +16,7 @@ export type ProjectInputs = {
   filamentSlots?: FilamentSlot[]; partFilaments?: Record<string, number>;
 };
 export const defaultProjectInputs = (): ProjectInputs => ({ description: '', prompt: '', orientationConfirmed: false,
+  orientationPreference: 'keep',
   answers: {}, safeDefaultsAccepted: false, selectedPresets: [], aiPassType: 'Standard Optimization', reviewGoal: 'Balanced test print', reviewDeep: false });
 export type ProjectSetup = { selection: OrcaSelection; names: { machine: string; filament: string; process: string } };
 export type SavedReview = Review & { registryVersion: string; description: string; deep: boolean; savedAt: string };
@@ -36,6 +38,7 @@ const validateManifest = new Ajv2020({ strict: true, allErrors: true }).compile<
     sha256: { type: 'string', pattern: '^[a-f0-9]{64}$' },
     transform: object({ position: vector(-10000, 10000), rotation: vector(-3600, 3600), scale: vector(0.01, 10000) }) }),
   inputs: object({ description: text(16000), prompt: text(16000), orientationConfirmed: { type: 'boolean' },
+    orientationPreference: { enum: ['keep','allow'] },
     answers: object({ purpose: text(), priority: text(), material: text(), supports: text() }, []),
     safeDefaultsAccepted: { type: 'boolean' }, selectedPresets: strings(100, 200),
     aiPassType: { enum: ['Standard Optimization', 'Deep Pass', 'Premium Deep Pass'] }, reviewGoal: text(16000), reviewDeep: { type: 'boolean' },

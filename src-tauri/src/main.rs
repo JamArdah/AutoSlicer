@@ -1,11 +1,13 @@
-use std::io::Write;
 use std::process::{Command, Stdio};
 use std::collections::HashSet;
 use std::sync::Mutex;
 use tauri::{path::BaseDirectory, Manager};
 use tauri_plugin_dialog::DialogExt;
 mod project_storage;
-use project_storage::{EditableProjects, open_autoslicer_project, save_autoslicer_project};
+mod scanner_process;
+mod launch_requests;
+use launch_requests::{LaunchRequests, take_launch_request};
+use project_storage::{EditableProjects, open_autoslicer_project, open_launched_project, save_autoslicer_project};
 
 #[derive(Default)]
 struct SavedProjects(Mutex<HashSet<std::path::PathBuf>>);
@@ -103,21 +105,23 @@ async fn orca_read(app: tauri::AppHandle, request: String) -> Result<String, Str
             use std::os::windows::process::CommandExt;
             command.creation_flags(0x08000000);
         }
-        let mut child = command.spawn().map_err(|_| "Could not start Windows PowerShell.".to_string())?;
-        child.stdin.take().ok_or("Could not open scanner input.")?
-            .write_all(request.as_bytes()).map_err(|_| "Could not send the scan request.".to_string())?;
-        let output = child.wait_with_output().map_err(|_| "Could not read scanner output.".to_string())?;
-        // Scanner errors are JSON too; the frontend displays their explicit message.
-        String::from_utf8(output.stdout).map_err(|_| "Invalid scanner response.".to_string())
+        scanner_process::run(&mut command, request, std::time::Duration::from_secs(120))
     }).await.map_err(|_| "The Orca scanner stopped unexpectedly.".to_string())?
 }
 
 fn main() {
+    let requests = LaunchRequests::default();
+    requests.enqueue(std::env::args_os().map(|s| s.to_string_lossy().into_owned()).collect(), &std::env::current_dir().unwrap_or_default());
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            app.state::<LaunchRequests>().enqueue(args, std::path::Path::new(&cwd));
+            if let Some(window) = app.get_webview_window("main") { let _ = window.unminimize(); let _ = window.set_focus(); }
+        }))
         .plugin(tauri_plugin_dialog::init())
+        .manage(requests)
         .manage(SavedProjects::default())
         .manage(EditableProjects::default())
-        .invoke_handler(tauri::generate_handler![orca_read, save_3mf, open_in_orca, restore_history_export, delete_history_export, open_autoslicer_project, save_autoslicer_project])
+        .invoke_handler(tauri::generate_handler![orca_read, save_3mf, open_in_orca, restore_history_export, delete_history_export, open_autoslicer_project, open_launched_project, save_autoslicer_project, take_launch_request])
         .run(tauri::generate_context!())
         .expect("error while running AutoSlicer");
 }

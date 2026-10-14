@@ -12,6 +12,7 @@ import { useProjectFile } from "../ProjectFileContext";
 import { useOrca } from "../OrcaContext";
 import { bedLabels, type BuildVolume } from "../../lib/orca";
 import { ModelAnalysisPanel } from '../ModelAnalysisPanel';
+import { platePolygons } from '../../lib/plateGeometry';
 
 type ViewerTheme = "dark" | "light";
 
@@ -194,7 +195,7 @@ function SlicerScene({ theme, importedModel, buildVolume }: { theme: ViewerTheme
 }
 
 function ModelHandles({ model, transformRef }: { model: ImportedModel; transformRef: RefObject<any> }) {
-  const { activeTool, uniformScale, updateTransform, importStatus } = useModelProject();
+  const { activeTool, uniformScale, updateTransform, finishTransform, importStatus } = useModelProject();
   const { showToast } = useMockUI();
   const proxy = useMemo(() => new Group(), []);
   const mode = activeTool === 'Move' ? 'translate' : activeTool === 'Rotate' ? 'rotate' : 'scale';
@@ -214,10 +215,10 @@ function ModelHandles({ model, transformRef }: { model: ImportedModel; transform
     <group rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.052, 0]}><primitive object={proxy}/></group>
     <TransformControls ref={transformRef} object={proxy} mode={mode} space="local" size={0.8}
       onMouseDown={() => { start.current = { transform: model.transform, position: proxy.position.clone() }; setDragging(true); }}
-      onMouseUp={() => { start.current = null; setDragging(false); }}
+      onMouseUp={() => { if (start.current) finishTransform(start.current.transform); start.current = null; setDragging(false); }}
       onObjectChange={() => {
         if (!start.current) return;
-        try { updateTransform(transformFromHandle(start.current.transform, mode, start.current.position, proxy.position, proxy.quaternion, proxy.scale, uniformScale)); }
+        try { updateTransform(transformFromHandle(start.current.transform, mode, start.current.position, proxy.position, proxy.quaternion, proxy.scale, uniformScale), false); }
         catch (e) { showToast(String(e), 'warn'); }
       }}/>
   </>;
@@ -274,13 +275,11 @@ function ModelInfoCard({
   onRemove: () => void;
 }) {
   const dimensions = model.dimensionsMm.map((value) => formatDimension(value)).join(" x ");
+  const { placementError } = useModelProject();
   const warnings = [...model.warnings];
   if (!buildVolume) warnings.push("Select an Orca printer to check model dimensions against its build volume.");
   else {
-    const bounds = new Box3().setFromObject(model.object);
-    if (bounds.min.x < -buildVolume.width * sceneUnitsPerMm / 2 - 0.00001 || bounds.max.x > buildVolume.width * sceneUnitsPerMm / 2 + 0.00001 || bounds.min.z < -buildVolume.depth * sceneUnitsPerMm / 2 - 0.00001 || bounds.max.z > buildVolume.depth * sceneUnitsPerMm / 2 + 0.00001) warnings.push("Model placement exceeds the selected printer's build-area bounds.");
-    if (model.transform.position[2] < 0 || model.transform.position[2] + model.dimensionsMm[2] > buildVolume.height + 0.0001) warnings.push(`Model placement is outside the selected printer's 0–${buildVolume.height} mm height range.`);
-    if (buildVolume.polygon.length !== 4) warnings.push("Dimensions are checked against bed bounds only. Review fit on this non-rectangular bed in Orca.");
+    if (placementError) warnings.push(placementError);
   }
 
   return (
@@ -524,10 +523,13 @@ function WheelZoomBridge({ controlsRef }: { controlsRef: RefObject<any> }) {
 
 function ProfileBuildPlate({ palette, volume }: { palette: (typeof palettes)[ViewerTheme]; volume: BuildVolume }) {
   const opacity = useCurrentPlateOpacity();
-  const { shape, lines } = useMemo(() => {
+  const { shape, lines, excludedShapes } = useMemo(() => {
     const centerX = volume.minX + volume.width / 2;
     const centerY = volume.minY + volume.depth / 2;
-    const polygon = volume.polygon.map(([x, y]) => [(x - centerX) * sceneUnitsPerMm, (y - centerY) * sceneUnitsPerMm]);
+    let checked;
+    try { checked = platePolygons(volume); } catch { return { shape: new Shape(), lines: new Float32Array(), excludedShapes: [] }; }
+    const polygon = checked.polygon.map(([x, y]) => [(x - centerX) * sceneUnitsPerMm, (y - centerY) * sceneUnitsPerMm]);
+    const excludedShapes = checked.exclusions.map(points => { const outline = new Shape(); points.forEach(([x,y],i) => i ? outline.lineTo((x-centerX)*sceneUnitsPerMm,(y-centerY)*sceneUnitsPerMm) : outline.moveTo((x-centerX)*sceneUnitsPerMm,(y-centerY)*sceneUnitsPerMm)); outline.closePath(); return outline; });
     const shape = new Shape();
     polygon.forEach(([x, y], index) => index === 0 ? shape.moveTo(x, y) : shape.lineTo(x, y));
     shape.closePath();
@@ -553,9 +555,10 @@ function ProfileBuildPlate({ palette, volume }: { palette: (typeof palettes)[Vie
         }
       }
     }
-    return { shape, lines: new Float32Array(positions) };
+    return { shape, lines: new Float32Array(positions), excludedShapes };
   }, [volume]);
   return <group>
+    {excludedShapes.map((outline,i) => <mesh key={i} position={[0,plateSurfaceY+0.025,0]} rotation={[-Math.PI/2,0,0]}><shapeGeometry args={[outline]}/><meshBasicMaterial color="#e5a53d" side={2} transparent opacity={opacity*0.55} depthWrite={false}/></mesh>)}
     <mesh position={[0, plateSurfaceY, 0]} rotation={[-Math.PI / 2, 0, 0]}>
       <shapeGeometry args={[shape]} />
       <meshStandardMaterial color={palette.plateTop} roughness={0.9} side={2} transparent opacity={opacity} depthWrite={opacity === 1} />

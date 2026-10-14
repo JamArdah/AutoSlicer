@@ -7,7 +7,7 @@ import { useModelProject } from './ModelProjectContext';
 const faceRotations: [number, number, number][] = [[0, 0, 0], [180, 0, 0], [0, 90, 0], [0, -90, 0], [90, 0, 0], [-90, 0, 0]];
 
 export function RightToolRail() {
-  const { importedModel, updateTransform, importStatus, activeTool, setActiveTool, uniformScale, setUniformScale } = useModelProject();
+  const { importedModel, updateTransform, undoTransform, redoTransform, canUndo, canRedo, importStatus, activeTool, setActiveTool, uniformScale, setUniformScale } = useModelProject();
   const [values, setValues] = useState(['0', '0', '0']);
   const [face, setFace] = useState('0');
   const [error, setError] = useState('');
@@ -53,6 +53,8 @@ export function RightToolRail() {
       </form>}
       {error && <p className="project-export__error" role="alert">{error}</p>}
       <footer>
+        <button type="button" disabled={!enabled || !canUndo} onClick={undoTransform}>Undo transform</button>
+        <button type="button" disabled={!enabled || !canRedo} onClick={redoTransform}>Redo transform</button>
         <button type="button" disabled={!enabled} onClick={() => apply({ ...importedModel.transform, position: [0, 0, 0] })}>Center on plate</button>
         <button type="button" disabled={!enabled} onClick={() => apply(defaultModelTransform())}>Reset transform</button>
       </footer>

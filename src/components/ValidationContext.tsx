@@ -78,7 +78,7 @@ export function ValidationProvider({ children }: { children: ReactNode }) {
     const rawBase = !registry.testOnly && colors.setup ? projectSettings(colors.setup).settings : Object.assign({}, ...resolved.map(profile => profile.settings));
     const base = registry.testOnly ? rawBase : registryBase(registry, rawBase);
     for (const entry of registry.entries) if (entry.test_only && entry.test_base_value !== undefined) base[entry.orca_key] = structuredClone(entry.test_base_value);
-    const result = requestRecommendations('mock', { registry, description, overrides, geometry: analysis.result,
+    const result = requestRecommendations('mock', { registry, description, overrides, geometry: analysis.result, orientationPreference: inputs.orientationPreference ?? 'keep',
       lessons: local.preferences.useLessons ? local.records.filter(r => r.kind === 'lesson' && r.enabled).map(r => r.lesson!) : [] });
     const next = { ...evaluateRecommendations(registry, base, overrides, result.recommendations, printerSettings, { deep, triggers }), description, deep, triggers: [...triggers], recommendations: result.recommendations, fingerprint: stamp };
     setReview(next);

@@ -35,11 +35,14 @@ test('read-only scanner resolves cached/user inheritance and rejects unsafe or i
     await file('config/OrcaSlicer.conf', JSON.stringify({ models: [{ model: 'Fixture printer', nozzle_diameter: '0.6', vendor: 'Test' }], filaments: ['PLA'], presets: { machine: 'My Printer' }, orca_presets: [{ machine: 'My Printer', filament: 'PLA', filament_01: 'Active second', filament_colors: '#112233,#445566', process: 'Standard', curr_bed_type: '4' }], private_choices: { '': 'valid-empty-key' }, access_code: 'private-fixture-value' }) + '\n# Orca footer');
     const system = 'OrcaSlicer/resources/profiles/Test';
     await json(`${system}/machine/base.json`, { name: 'base', type: 'machine', instantiation: 'false', printable_area: ['-10x-20', '190x-20', '190x80', '-10x80'], printable_height: '180', nozzle_diameter: ['0.4'], mystery_setting: ['keep me'] });
-    await json('config/system/Test/machine/base.json', { name: 'base', type: 'machine', instantiation: 'false', printer_model: 'Fixture printer', printable_area: ['-10x-20', '190x-20', '190x80', '-10x80'], printable_height: '210', nozzle_diameter: ['0.6'], mystery_setting: ['keep me'] });
+    await json('config/system/Test/machine/base.json', { name: 'base', type: 'machine', instantiation: 'false', printer_model: 'Fixture printer', printable_area: ['-10x-20', '190x-20', '190x80', '-10x80'], bed_exclude_area: ['-10x-20','10x-20','10x0','-10x0'], printable_height: '210', nozzle_diameter: ['0.6'], mystery_setting: ['keep me'] });
     await json(`${system}/machine/Printer.json`, { name: 'Printer', type: 'machine', instantiation: 'true', inherits: 'base' });
     await json(`${system}/machine/Other.json`, { name: 'Other Printer', type: 'machine', instantiation: 'true', printer_model: 'Disabled model', inherits: 'base' });
     await json(`${system}/filament/Disabled.json`, { name: 'Disabled filament', type: 'filament', instantiation: 'true', compatible_printers: ['My Printer'], filament_type: ['ABS'] });
     const userId = await json('config/user/account/machine/My Printer.json', { name: 'My Printer', inherits: 'Printer', printable_height: '190' });
+    const emptyId = await json('config/user/account/machine/Empty exclusion.json', { name: 'Empty exclusion', inherits: 'Printer', bed_exclude_area: [] });
+    const zeroId = await json('config/user/account/machine/Zero exclusion.json', { name: 'Zero exclusion', inherits: 'Printer', bed_exclude_area: ['0x0','0x0','0x0','0x0'] });
+    const malformedId = await json('config/user/account/machine/Bad exclusion.json', { name: 'Bad exclusion', inherits: 'Printer', bed_exclude_area: ['not-a-point'] });
     await json('config/user/old-account/machine/Old Printer.json', { name: 'Old Printer', inherits: 'Printer', printable_height: '190' });
     await json(`${system}/filament/PLA.json`, { name: 'PLA', type: 'filament', instantiation: 'true', compatible_printers: ['My Printer'], filament_type: ['PLA'], textured_plate_temp: ['60'] });
     await json(`${system}/process/Standard.json`, { name: 'Standard', type: 'process', instantiation: 'true', layer_height: '0.2', compatible_printers: ['My Printer'] });
@@ -51,8 +54,11 @@ test('read-only scanner resolves cached/user inheritance and rejects unsafe or i
     await file('config/log/private.json', 'not a profile');
     const scan = await readOrca({ action: 'scan', appPath, configPath });
     const printer = scan.profiles.find(p => p.id === userId);
-    assert.deepEqual(printer.buildVolume, { width: 200, depth: 100, height: 190, minX: -10, minY: -20, polygon: [[-10,-20],[190,-20],[190,80],[-10,80]] });
+    assert.deepEqual(printer.buildVolume, { width: 200, depth: 100, height: 190, minX: -10, minY: -20, polygon: [[-10,-20],[190,-20],[190,80],[-10,80]], exclusions: [[[-10,-20],[10,-20],[10,0],[-10,0]]] });
     assert.deepEqual(printer.nozzleDiameters, ['0.6']);
+    assert.deepEqual(scan.profiles.find(p => p.id === emptyId).buildVolume.exclusions, []);
+    assert.deepEqual(scan.profiles.find(p => p.id === zeroId).buildVolume.exclusions, []);
+    assert.match(scan.profiles.find(p => p.id === malformedId).buildVolume.exclusionError, /invalid bed exclusion/);
     assert.deepEqual(printer.compatibilitySettings.nozzle_diameter, ['0.6']);
     assert.equal(printer.issue, null);
     assert.equal(printer.account, 'account');

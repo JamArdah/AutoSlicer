@@ -47,6 +47,17 @@ fn read_project(path: &Path) -> Result<Vec<u8>, String> {
 pub struct OpenedProject { path: String, data: Vec<u8> }
 
 #[tauri::command]
+pub async fn open_launched_project(app: tauri::AppHandle, project_path: String) -> Result<OpenedProject, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = PathBuf::from(project_path);
+        if !app.state::<crate::launch_requests::LaunchRequests>().allowed.lock().map_err(|_| "Project-open authorization failed.")?.remove(&path) { return Err("This project was not requested through Windows. Use Open Project.".into()); }
+        let data = read_project(&path)?;
+        app.state::<EditableProjects>().0.lock().map_err(|_| "Project tracking failed.")?.insert(path.clone());
+        Ok(OpenedProject { path: path.to_string_lossy().into_owned(), data })
+    }).await.map_err(|_| "Project opening stopped unexpectedly.".to_string())?
+}
+
+#[tauri::command]
 pub async fn open_autoslicer_project(app: tauri::AppHandle) -> Result<Option<OpenedProject>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let Some(chosen) = app.dialog().file().set_title("Open AutoSlicer project").add_filter("AutoSlicer project", &["autoslicer"]).blocking_pick_file() else { return Ok(None); };

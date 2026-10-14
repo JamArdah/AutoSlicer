@@ -10,7 +10,7 @@ import { encodeProject } from '../lib/projectFile';
 import { useLocalData } from './LocalDataContext';
 import { useValidation } from './ValidationContext';
 import { Modal } from './Modal';
-import { geometryIssue, placementIssue } from '../lib/modelLimits';
+import { geometryIssue } from '../lib/modelLimits';
 import { reviewInputStamp } from '../lib/workflow';
 import { useFilaments } from './FilamentContext';
 import { ModelAnalysisPanel } from './ModelAnalysisPanel';
@@ -18,7 +18,7 @@ import { ModelAnalysisPanel } from './ModelAnalysisPanel';
 const ProjectExportContext = createContext<{ openExport: (onLaunch?: () => void) => void; exported: boolean; busy: boolean; issues: string[] } | null>(null);
 
 export function ProjectExportProvider({ children }: { children: ReactNode }) {
-  const { importedModel, analysis, importStatus, inputs, historicalReview } = useModelProject();
+  const { importedModel, placementError, analysis, importStatus, inputs, historicalReview } = useModelProject();
   const local = useLocalData();
   const validation = useValidation();
   const colors = useFilaments();
@@ -39,7 +39,7 @@ export function ProjectExportProvider({ children }: { children: ReactNode }) {
   const issues = [...colors.issues, !importedModel ? 'Import a model in Project.' : '', importStatus === 'loading' ? 'Wait for model import to finish.' : '',
     importedModel && !inputs.orientationConfirmed ? 'Confirm the current model orientation in Project.' : '',
     !ready ? orca.setupIssue || (orca.resolving ? 'Wait for your selected profiles to load.' : 'Choose a compatible filament, process, and bed in Orca setup.') : '',
-    importedModel ? geometryIssue(importedModel) : '', importedModel && buildVolume ? placementIssue(importedModel, buildVolume) : '',
+    importedModel ? geometryIssue(importedModel) : '', placementError,
     !applyChanges && validation.registry && !validation.registry.testOnly && validation.overrides.length ? 'Enable validated changes to enforce your real Manual Overrides.' : '',
     applyChanges && (!validation.registry || validation.registry.testOnly || validation.review?.fingerprint !== validation.fingerprint) ? 'Run a fresh review with a production registry before applying changes.' : '',
     applyChanges && validation.registry && !validation.registry.supportedVersions.includes(orcaVersion) ? 'Confirm an Orca version supported by this registry in Orca setup.' : '',
@@ -75,7 +75,7 @@ export function ProjectExportProvider({ children }: { children: ReactNode }) {
             printer: printer!.name, nozzle: resolved.find(p => p.id === selection.machine)?.settings.nozzle_diameter,
             material: colors.filaments.map(s => s.profile.material.join(', ') || s.profile.name).join(' / '), filament: colors.filaments.map(s => s.profile.name).join(' / '), filamentSlots: inputs.filamentSlots, partFilaments: inputs.partFilaments, process: process!.name, bed: selection.bed,
             goal: inputs.description || inputs.reviewGoal, prompt: inputs.prompt, answers: inputs.answers,
-            dimensions: importedModel!.dimensionsMm, transform: importedModel!.transform, presets: inputs.selectedPresets, geometryAnalysis: analysis,
+            dimensions: importedModel!.dimensionsMm, transform: importedModel!.transform, orientationPreference: inputs.orientationPreference ?? 'keep', presets: inputs.selectedPresets, geometryAnalysis: analysis,
             depth: inputs.aiPassType, analysisMode: local.preferences.analysisMode, provider: 'Offline MockProvider / base export', model: null,
             credits: null, path, overrides: validation.overrides, overrideApplication: applyChanges ? 'Production registry changes revalidated and applied' : 'Base export; no test keys applied',
             review: exportedSettings.validationReport, previewReview: historicalReview, compatibilityAdjustments: exportedSettings.compatibilityAdjustments,

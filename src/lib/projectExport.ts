@@ -2,6 +2,7 @@ import { Mesh, Vector3 } from 'three';
 import { zip, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import type { ImportedModel } from './modelImport.ts';
 import { sceneUnitsPerMm, plateSurfaceSceneY } from './modelImport.ts';
+import { placementIssue } from './modelLimits.ts';
 import type { BuildVolume, OrcaProfile, ResolvedProfile } from './orca.ts';
 import { validatedProjectSettings, type ExportValidation } from './registryExport.ts';
 import { combineProfiles, loadedSettings, materialSlotsIssue, processNozzleIssue, protectedProfileKeys, nozzleAssignmentIssue, type ExportFilament } from './filamentSettings.ts';
@@ -88,6 +89,7 @@ export function modelColorExportIssue(model: ImportedModel) {
 }
 
 export function projectEntries(model: ImportedModel, setup: ExportSetup) {
+  const fitIssue = placementIssue(model, setup.volume); if (fitIssue) throw new Error(fitIssue);
   const { settings, originals, filaments, compatibilityAdjustments, validationReport } = projectSettings(setup);
   const assignmentIssue = colorAssignmentIssue(model.colors, filaments.map(s => ({ profileId: s.profile.id, profileName: s.profile.name, color: s.color, tool: s.tool })), setup.partFilaments);
   if (assignmentIssue) throw new Error(assignmentIssue);

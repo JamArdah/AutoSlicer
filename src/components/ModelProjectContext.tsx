@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ChangeEvent, type ReactNode, type Dispatch, type SetStateAction } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode, type Dispatch, type SetStateAction } from "react";
 import {
   disposeObject3D,
   importModelFile,
@@ -12,6 +12,8 @@ import { useLocalData } from './LocalDataContext';
 import { useOrca } from './OrcaContext';
 import { analysisSnapshot } from '../lib/analysisSnapshot';
 import type { ModelAnalysis } from '../lib/modelAnalysis';
+import { recordTransform, stepTransform, type TransformHistory } from '../lib/transformHistory';
+import { placementIssue } from '../lib/modelLimits';
 
 export type AnalysisState = { status: 'idle' | 'running' | 'ready' | 'limited'; result: ModelAnalysis | null; message: string };
 
@@ -19,13 +21,16 @@ type ModelImportStatus = "idle" | "loading" | "ready" | "error";
 
 type ModelProjectContextValue = {
   importedModel: ImportedModel | null;
+  placementError: string;
   analysis: AnalysisState;
   retryAnalysis: () => void;
   importStatus: ModelImportStatus;
   importError: string | null;
   openModelPicker: () => void;
   clearImportedModel: () => void;
-  updateTransform: (transform: ModelTransform) => void;
+  updateTransform: (transform: ModelTransform, record?: boolean) => void;
+  finishTransform: (before: ModelTransform) => void;
+  undoTransform: () => void; redoTransform: () => void; canUndo: boolean; canRedo: boolean;
   activeTool: string | null; setActiveTool: Dispatch<SetStateAction<string | null>>;
   uniformScale: boolean; setUniformScale: Dispatch<SetStateAction<boolean>>;
   inputs: ProjectInputs;
@@ -54,6 +59,9 @@ export function ModelProjectProvider({ children }: { children: ReactNode }) {
   const [origin, setOrigin] = useState<'import' | 'project'>('import');
   const [activeTool, setActiveTool] = useState<string | null>(null);
   const [uniformScale, setUniformScale] = useState(true);
+  const placementError = useMemo(() => importedModel && orca.buildVolume ? placementIssue(importedModel, orca.buildVolume) : '', [importedModel, orca.buildVolume]);
+  const [history, setHistory] = useState<TransformHistory>({ past: [], future: [] });
+  const historyRef = useRef(history); historyRef.current = history;
   const [analysisAttempt, setAnalysisAttempt] = useState(0);
   const diameters = [...new Set((inputs.filamentSlots?.length ? inputs.filamentSlots.map(s => s.tool - 1) : [0])
     .map(i => Number(orca.printer?.nozzleDiameters[i])).filter(n => Number.isFinite(n) && n > 0))];
@@ -101,14 +109,25 @@ export function ModelProjectProvider({ children }: { children: ReactNode }) {
     inputRef.current?.click();
   }
 
-  function updateTransform(transform: ModelTransform) {
+  function updateTransform(transform: ModelTransform, record = true) {
     const model = activeModelRef.current;
     if (!model) return;
     const next = applyModelTransform(model, transform);
+    if (record) { const nextHistory = recordTransform(historyRef.current, model.transform, next.transform); historyRef.current = nextHistory; setHistory(nextHistory); }
     activeModelRef.current = next;
     setImportedModel(next);
     setInputs(current => ({ ...current, orientationConfirmed: false }));
   }
+  function finishTransform(before: ModelTransform) {
+    if (!activeModelRef.current) return;
+    const next = recordTransform(historyRef.current, before, activeModelRef.current.transform); historyRef.current = next; setHistory(next);
+  }
+  function historyStep(redo: boolean) {
+    if (!activeModelRef.current || importStatus === 'loading') return;
+    const next = stepTransform(historyRef.current, activeModelRef.current.transform, redo); if (!next) return;
+    updateTransform(next.transform, false); historyRef.current = next.history; setHistory(next.history);
+  }
+  useEffect(() => { historyRef.current = { past: [], future: [] }; setHistory(historyRef.current); }, [importedModel?.id]);
 
   function clearImportedModel() {
     importSequenceRef.current += 1;
@@ -174,7 +193,7 @@ export function ModelProjectProvider({ children }: { children: ReactNode }) {
 
   return (
     <ModelProjectContext.Provider
-      value={{ importedModel, analysis, retryAnalysis: () => setAnalysisAttempt(n => n + 1), importStatus, importError, openModelPicker, clearImportedModel, updateTransform, inputs, setInputs, historicalReview, setHistoricalReview, origin, replaceProject, activeTool, setActiveTool, uniformScale, setUniformScale }}
+      value={{ importedModel, placementError, analysis, retryAnalysis: () => setAnalysisAttempt(n => n + 1), importStatus, importError, openModelPicker, clearImportedModel, updateTransform, finishTransform, undoTransform: () => historyStep(false), redoTransform: () => historyStep(true), canUndo: history.past.length > 0, canRedo: history.future.length > 0, inputs, setInputs, historicalReview, setHistoricalReview, origin, replaceProject, activeTool, setActiveTool, uniformScale, setUniformScale }}
     >
       <input
         ref={inputRef}

@@ -4144,7 +4144,7 @@ button {
 .model-transform-panel input, .model-transform-panel select { width: 100%; min-width: 0; padding: 7px; background: var(--field); border: 1px solid var(--line); border-radius: 4px; color: var(--text); }
 .model-transform-panel button { padding: 7px 9px; background: var(--cyan-soft); border: 1px solid var(--cyan-line); border-radius: 4px; color: var(--text); cursor: pointer; }
 .model-transform-panel form > button, .model-transform-panel > button { margin-top: 10px; width: 100%; }
-.model-transform-panel footer { margin-top: 14px; }
+.model-transform-panel footer { margin-top: 14px; flex-wrap: wrap; }
 .model-transform-panel small { display: block; color: var(--muted); line-height: 1.4; margin-top: 12px; }
 .tool-stack button:disabled, .model-transform-panel button:disabled { opacity: 0.45; cursor: default; }
 .model-transform-panel :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
@@ -5542,8 +5542,8 @@ body { min-width: 0; }
 .report-summary { margin: 12px 0; }
 .report-summary > div { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .report-summary dd { margin: 0; overflow-wrap: anywhere; }
-.settings-card label, .preset-form label, .assistant-options label { display: grid; gap: 8px; margin: 10px 0; }
-.settings-card input:not([type=checkbox]), .settings-card select, .settings-card textarea, .preset-form input, .preset-form textarea, .assistant-options select { width: 100%; min-width: 0; padding: 10px; border: 1px solid var(--line-strong); border-radius: 7px; color: var(--text); background: var(--field); }
+.settings-card label, .preset-form label, .assistant-options label, .ai-flow-card > label { display: grid; gap: 8px; margin: 10px 0; }
+.settings-card input:not([type=checkbox]), .settings-card select, .settings-card textarea, .preset-form input, .preset-form textarea, .assistant-options select, .ai-flow-card > label select { width: 100%; min-width: 0; padding: 10px; border: 1px solid var(--line-strong); border-radius: 7px; color: var(--text); background: var(--field); }
 .settings-card button, .local-report button, .preset-form button, .assistant-options button, .export-next-steps button { padding: 9px 13px; border: 1px solid var(--line-strong); border-radius: 7px; color: var(--text); background: var(--chrome); cursor: pointer; }
 .settings-card button:hover, .local-report button:hover, .assistant-options button:hover { border-color: var(--cyan); }
 .settings-card .validation-checkbox, .settings-card .settings-toggle-grid label { display: flex; align-items: flex-start; }

@@ -43,13 +43,34 @@ export function ProjectFileProvider({ children }: { children: ReactNode }) {
   const guardRef = useRef(false);
   const resolvePrompt = useRef<((answer: 'save' | 'discard' | 'cancel') => void) | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const pendingLaunch = useRef<{ path: string | null; error: string | null } | null>(null);
   const restoredSetup = useRef<ProjectSetup | null>(null);
   const restoredId = useRef<string | null>(null);
   const observedId = useRef<string | null>(null);
   const stamp = JSON.stringify([importedModel?.id, importedModel?.transform, inputs, orca.selection, validation.overrides, historicalReview]);
   const stampRef = useRef(stamp); stampRef.current = stamp;
   const dirty = !!importedModel && stamp !== baseline;
-  const current = useRef({ dirty, save, withGuard }); current.current = { dirty, save, withGuard };
+  const current = useRef({ dirty, save, withGuard, openLaunched, canReceiveLaunch: false });
+  current.current = { dirty, save, withGuard, openLaunched, canReceiveLaunch: !busy && !prompt && !recovery && importStatus !== 'loading' && local.preferences.consentVersion === policyVersion };
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    let stopped = false, polling = false;
+    async function poll() {
+      if (stopped || polling || !current.current.canReceiveLaunch || busyRef.current || guardRef.current || document.querySelector('dialog[open]')) return;
+      polling = true;
+      try {
+        if (!pendingLaunch.current) pendingLaunch.current = await invoke<{ path: string | null; error: string | null } | null>('take_launch_request');
+        if (stopped || !pendingLaunch.current || !current.current.canReceiveLaunch || busyRef.current || guardRef.current || document.querySelector('dialog[open]')) return;
+        const request = pendingLaunch.current; pendingLaunch.current = null;
+        if (request.error) setError(request.error);
+        else if (request.path) await current.current.withGuard(() => current.current.openLaunched(request.path!));
+      } catch (reason) { if (!stopped) setError(`Windows project opening could not complete: ${String(reason)}`); }
+      finally { polling = false; }
+    }
+    const timer = window.setInterval(() => { void poll(); }, 1000);
+    return () => { stopped = true; window.clearInterval(timer); };
+  }, []);
 
   function snapshotSetup(): ProjectSetup {
     const setup: ProjectSetup = { selection: { ...orca.selection }, names: { machine: orca.printer?.name ?? '', filament: orca.filament?.name ?? '', process: orca.process?.name ?? '' } };
@@ -216,6 +237,17 @@ export function ProjectFileProvider({ children }: { children: ReactNode }) {
       else setMessage('Open cancelled.');
     } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
     finally { busyRef.current = false; setBusy(false); }
+  }
+
+  async function openLaunched(requestedPath: string) {
+    busyRef.current = true; setBusy(true); setError('');
+    try {
+      const opened = await invoke<{ path: string; data: number[] }>('open_launched_project', { projectPath: requestedPath });
+      const name = opened.path.split(/[\\/]/).pop() ?? 'Project.autoslicer';
+      await load(new Uint8Array(opened.data), opened.path, name);
+      await clearRecovery(); await remember(new Uint8Array(opened.data), name, opened.path);
+      window.location.hash = 'new-project';
+    } finally { busyRef.current = false; setBusy(false); }
   }
 
   async function openBrowser(event: ChangeEvent<HTMLInputElement>) {

@@ -1,8 +1,9 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { compatibilityResult } from './profileCompatibility.ts';
+import { platePolygons } from './plateGeometry.ts';
 
 export type ProfileScope = 'machine' | 'filament' | 'process';
-export type BuildVolume = { width: number; depth: number; height: number; minX: number; minY: number; polygon: number[][] };
+export type BuildVolume = { width: number; depth: number; height: number; minX: number; minY: number; polygon: number[][]; exclusions?: number[][][]; exclusionError?: string };
 export type OrcaProfile = {
   id: string; name: string; scope: ProfileScope; source: string; vendor: string; account: string;
   compatiblePrinters: string[]; compatibilityCondition: string;
@@ -32,6 +33,7 @@ export function profilesForPrinter(catalog: OrcaCatalog | null, scope: ProfileSc
 export function printerExportIssue(printer?: OrcaProfile) {
   if (!printer) return 'Choose a printer in Orca setup.';
   if (!printer.nozzleDiameters.length || printer.nozzleDiameters.length > 64 || printer.nozzleDiameters.some(n => !Number.isFinite(Number(n)) || Number(n) <= 0)) return 'The selected printer has an invalid or unsupported nozzle configuration.';
+  if (printer.buildVolume) { try { platePolygons(printer.buildVolume); } catch (error) { return error instanceof Error ? error.message : 'The printer plate outline is invalid.'; } }
   return '';
 }
 

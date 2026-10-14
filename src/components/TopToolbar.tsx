@@ -19,7 +19,7 @@ export function TopToolbar({ activePage, onNavigate }: { activePage: PageId; onN
   const activeLabel = pages.find((page) => page.id === activePage)?.label ?? "New Project";
   const [menuOpen, setMenuOpen] = useState(false);
   const { showToast } = useMockUI();
-  const { importedModel } = useModelProject();
+  const { importedModel, undoTransform, redoTransform } = useModelProject();
   const projectFile = useProjectFile();
   const { printer, scanning, projectSetupWarnings } = useOrca();
   const { openExport } = useProjectExport();
@@ -78,16 +78,19 @@ export function TopToolbar({ activePage, onNavigate }: { activePage: PageId; onN
     const onKey = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
       const key = event.key.toLowerCase();
-      if (!['s', 'o', 'n'].includes(key)) return;
+      if (!['s', 'o', 'n', 'z', 'y'].includes(key)) return;
+      if (['z','y'].includes(key) && event.target instanceof HTMLElement && (event.target.closest('input, textarea, select') || event.target.isContentEditable)) return;
       event.preventDefault();
       if (projectFile.busy || document.querySelector('dialog[open]')) return;
+      if (key === 'z') { event.shiftKey ? redoTransform() : undoTransform(); return; }
+      if (key === 'y') { redoTransform(); return; }
       if (key === 's') void projectFile.save(event.shiftKey);
       if (key === 'o') { projectFile.open(); onNavigate('new-project'); }
       if (key === 'n') { projectFile.newProject(); onNavigate('new-project'); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [projectFile, onNavigate]);
+  }, [projectFile, onNavigate, undoTransform, redoTransform]);
 
   return (
     <header className="top-toolbar">
