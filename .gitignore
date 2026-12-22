@@ -7,3 +7,12 @@ src-tauri/target
 output/playwright
 .DS_Store
 *.log
+.env*
+.tmp-*/
+.vite/
+references/
+output/
+src-tauri/gen/
+*.3mf
+*.gcode
+*.autoslicer
