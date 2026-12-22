@@ -1,5 +1,7 @@
 # **1\. Short and Simple Workflow Documentation**
 
+> Original design proposal. For shipped features and limitations, start with the [local workflow](LOCAL_WORKFLOW.md).
+
 ## **App Description**
 
 **AutoSlicer** is a separate desktop companion tool for OrcaSlicer. Its purpose is to help users generate **model-specific, AI-optimized Orca-ready `.3mf` files** without manually changing hundreds of slicer settings.

@@ -1,5 +1,7 @@
 # **2\. Detailed Proof of Concept Overview**
 
+> Original design proposal. For shipped features and limitations, start with the [local workflow](LOCAL_WORKFLOW.md).
+
 # **AutoSlicer**
 
 ## **Project Concept**

@@ -16,14 +16,14 @@ Explicit compatible-printer lists are matched against the selected printer and i
 ## Current runtime and limits
 
 - Windows PowerShell is the shared profile reader. For missing filament/default nozzle fields it invokes the installed Orca only to export defaults, in an isolated temporary data directory, without a model, slicing or printer actions. AutoSlicer owns its implementation; no Orca source code or visual assets are used.
-- The Tauri `orca_read` command is registered and the scanner is included as a bundled resource. Desktop compilation passes with Rust/MSVC installed; native GUI connection/save/open verification remains pending.
+- The Tauri `orca_read` command is registered and the scanner is included as a bundled resource. Desktop scanning requires the bundled reader and access to the selected installation.
 - During `npm run dev`, a same-origin loopback endpoint invokes the same scanner. It accepts JSON POST requests only. A static browser build cannot scan local profiles.
 - PowerShell's script setting is scoped to the scanner child process; no machine execution policy is changed. Enterprise policy can still prevent it from running.
 - Auto-detection checks common Windows installation paths and `%APPDATA%\OrcaSlicer`. Portable/custom locations require manual paths. UNC/network paths and directory links are unsupported.
 - Large profile libraries can take approximately a minute to scan. Scans are limited to 60,000 directory entries, 4 MB per profile, and 64 inheritance levels. Development requests time out after two minutes.
 - Selectable installed profiles must declare `instantiation: true`. User presets without this field can be selected. Machine-model metadata is not itself a selectable printer preset.
 - The profile-derived plate is original procedural geometry. Fit warnings/export checks use transformed bounding coordinates, not exclusion zones or exact model-to-bed polygon containment.
-- Draggable and numeric transforms, editable `.autoslicer` save/reopen, separate recovery, and real base-profile 3MF generation are implemented. Offline reviews use synthetic sample data until the production registry is provided. Desktop Save/Open commands are implemented but final native dialog/button checks remain unverified. See [Export workflow](EXPORT_WORKFLOW.md) and [hardening verification](WORKFLOW_HARDENING.md).
+- Draggable and numeric transforms, editable `.autoslicer` save/reopen, separate recovery, and real base-profile 3MF generation are implemented. Offline reviews use synthetic sample data until the production registry is provided. See [save and reopen](PROJECT_FILES.md) and [export and verification](LOCAL_WORKFLOW.md).
 
 ## Verification
 

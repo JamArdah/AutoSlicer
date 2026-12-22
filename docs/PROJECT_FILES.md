@@ -12,12 +12,16 @@ An asterisk beside the title marks unsaved work. New, Open, model replacement/re
 
 The version-1 format is a local ZIP with `manifest.json` and exactly one `model.stl` or `model.3mf`. The model SHA-256 detects changed/corrupt embedded bytes; this is not a signature or encryption. Projects contain model/goal data and profile identifiers, which can include local profile paths. Store/share them accordingly. No AI/network upload is performed. Archive and original model limits are 64 MB; metadata is limited to 1 MB. Unknown versions, unexpected entries, unsafe filenames, duplicate overrides, invalid transforms, and oversized entries are rejected.
 
-`.autoslicer` is separate from an Orca `.3mf` export. Export 3MF still generates an experimental, unchanged-base-profile project. Restoring a `.autoslicer` does not resolve the existing Orca GUI import crash or enable real AI, billing, slicing, or printing.
+## Opening a project
 
-In a browser, Save requests a download and cannot overwrite a chosen path or confirm that a file reached disk. It keeps the project dirty; Save and continue does not discard it on that unconfirmed download. Verify the file yourself, then choose Discard to continue. Use the desktop app for normal Save/Open behavior. No autosave, recovery after a crash, recent-files list, file association, migration, or automatic reopening is implemented.
+The Windows installer registers `.autoslicer` files. Opening one from Explorer launches AutoSlicer or forwards it to the running window. If you have unsaved edits, cancel to keep working on the current project. Use **Open Project** if the file association is missing.
+
+To continue in OrcaSlicer, export a separate `.3mf`. Inspect the part colors and tool assignments there before slicing. Keep the `.autoslicer` file for further edits.
+
+In a browser, Save requests a download and cannot overwrite a chosen path or confirm that a file reached disk. It keeps the project dirty; Save and continue does not discard it on that unconfirmed download. Verify the file yourself, then choose Discard to continue. Use the desktop app for normal Save/Open behavior. See [recovery and recent projects](LOCAL_WORKFLOW.md#recovery-and-recent-projects) for separate local snapshots and what they protect.
 
 ## Verification
 
 `npm run test:project` checks a complete STL project round trip, corrupt/unsafe/unsupported archive rejection, and local profile matching. Existing export, registry, and scanner tests also pass. `cargo test --manifest-path src-tauri/Cargo.toml` checks native file overwrite/read and protected destinations. TypeScript checking and the desktop/NSIS debug build pass.
 
-No apps were opened or controlled during this background implementation. Native dialog cancellation, unsaved-change button flows, title/layout, close protection, and reopening an embedded 3MF still require desktop interaction checks. Library/storage tests and packaging are verified; GUI interaction is not claimed as verified.
+The original storage checks ran without opening the app. Later installed Windows checks covered registered file opening, native dialog cancellation, overwrite confirmation and preserving unsaved work on a failed save. See the [verification summary](LOCAL_WORKFLOW.md#earlier-verification) for the limits of the sample checks.

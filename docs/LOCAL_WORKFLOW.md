@@ -3,6 +3,13 @@
 AutoSlicer remains an offline desktop companion. No AI provider calls, uploads,
 payments, key storage, slicing, or printer communication were added.
 
+## From model to slice
+
+1. [Connect OrcaSlicer](ORCA_CONNECTION.md) and select the printer, process and filament profiles. If a custom installation is missing, enter its paths manually.
+2. Load an STL or 3MF and [check the transformed model](MODEL_ANALYSIS.md). For multiple materials, check [which filament uses each nozzle](MULTICOLOR_SUPPORT.md).
+3. [Save an editable project](PROJECT_FILES.md) if you need to return to this setup. Export a separate 3MF for OrcaSlicer. Reopen it there and check placement, part colors and tool assignments before slicing.
+4. Treat the bundled [validation examples](VALIDATION_WORKFLOW.md) as a preview. They cannot change real exports. Cloud AI and billing are outside the implemented local workflow.
+
 ## Privacy and preferences
 
 First launch requires accepting the versioned Privacy & AI Data Use notice.
@@ -61,7 +68,7 @@ Data uses the app's WebView local storage/IndexedDB, not the Orca configuration.
 It is not encrypted. Browser previews have separate storage per origin from the
 desktop app. Storage quota/full disk, deleting WebView data, uninstalling, or
 changing app identity can remove local copies. Back up important `.autoslicer`
-files yourself. There is no file association, cloud sync, or multi-window merge.
+files yourself. The Windows installer registers [editable projects](PROJECT_FILES.md) with AutoSlicer. Cloud sync and multi-window merging are unavailable.
 
 ## Drop-in registry
 
@@ -97,9 +104,13 @@ export. Production overrides cannot be silently ignored in a base export.
 Synthetic keys are rejected from this path. No full setting registry, production
 AI quality, or broad Orca compatibility is claimed.
 
-## Checks
+## Checking a change
 
-`npm test` runs twenty-four offline checks, including an import → mock → validated
+Run `npm test` from the project root for the offline suite. Use `npm run test:project` for save and reopen changes, `npm run test:orca` for scanning or `npm run test:export` for 3MF output. For desktop changes, repeat the affected action in the installed app.
+
+## Earlier verification
+
+The original 24 offline checks included an import → mock → validated
 override → generated 3MF controlled fixture. It verifies exact percent/boolean
 serialization, protected overrides, dependency blocking, unsupported versions,
 synthetic export rejection, unchanged profiles/unknown values, corrupt projects,
@@ -110,13 +121,12 @@ save regression verifies that a failed replacement retains the original bytes.
 The workflow hardening pass adds project-owned overrides, persisted custom presets,
 current-state progress and summaries, native modal focus/scrolling, successful-feedback
 field cleanup, readable reports, compatible-profile preservation, and enabled/account
-filtering. See [WORKFLOW_HARDENING.md](WORKFLOW_HARDENING.md) for the complete audit mapping
-and headless/Orca CLI evidence. No native GUI certification is implied.
+filtering. These results cover headless and command-line checks.
 
 Headless Edge checked first-run consent, preference persistence, owned-model
 recovery, a real A1/PLA/Standard base export/history record, feedback/photo/lesson
 storage, reload persistence, editable history reopening, and recent snapshot
 saving. Development hot reload briefly produced stale-context errors; full reload
-of current code renders without application errors. Native dialog interaction,
-history opening in the Orca GUI, and production registry import/export on the
-desktop still require manual checks. No screen control was used.
+of current code renders without application errors. That pass did not exercise native dialogs, opening history in the Orca GUI or desktop production registry import and export. No screen control was used.
+
+Later Windows checks exercised native save and open dialogs. Two sample projects survived a custom U1 save and reopen with the used part colors and tool assignments intact. Physical prints remain unverified.

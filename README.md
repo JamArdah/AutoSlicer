@@ -8,7 +8,7 @@ Use a recent Node.js release with TypeScript stripping, npm, Rust and the [Tauri
 
 Run `npm run typecheck`, `npm test` and `npm run build` to check the web application and backend. The desktop scanner expects Windows PowerShell. Use your own OrcaSlicer installation for real profile discovery.
 
-The [product specification](docs/PRODUCT_SPEC.md) describes the original plan. Some ideas, including cloud AI and billing, remain placeholders. See [local workflow](docs/LOCAL_WORKFLOW.md), [project files](docs/PROJECT_FILES.md) and [model analysis](docs/MODEL_ANALYSIS.md) for implemented behavior. The registry includes test entries.
+Start with the [local workflow](docs/LOCAL_WORKFLOW.md) for setup, export and limits. The [product specification](docs/PRODUCT_SPEC.md) records the original plan.
 
 ## History
 
